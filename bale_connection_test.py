@@ -41,7 +41,7 @@ try:
 
     print("WEBHOOK_CONFIGURED: no")
     print("WAITING_FOR_UPDATES_SECONDS: 20")
-    updates = call("getUpdates", {"timeout": 20, "limit": 20})
+    updates = call("getUpdates", {"timeout": 20, "limit": 100})
 
     private_messages = 0
     callbacks = 0
