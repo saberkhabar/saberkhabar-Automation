@@ -194,7 +194,7 @@ def make_caption(news):
     body = "\n\n".join(paragraphs) if paragraphs else description
 
     caption = (
-        f"📢 <b>{html.escape(title)}</b>\\n\n"
+        f"📢 <b>{html.escape(title)}</b>\n\n"
         f"{html.escape(body)}"
     )
 
