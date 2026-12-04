@@ -6,7 +6,7 @@ import html
 import requests
 from difflib import SequenceMatcher
 
-from bale_news_search import search_news
+from bale_news_search import search_news, extract_full_article, translate_to_persian, is_international_source
 
 TOKEN = os.environ.get("BALE_TOKEN")
 CHANNEL = "@nbzkhabar"
@@ -299,6 +299,12 @@ def main():
             sent_ids.add(news_id)
             save_state(state)
             continue
+
+        # فقط خبرهایی که واقعاً قرار است منتشر شوند، از صفحه اصلی استخراج می‌شوند.
+        extract_full_article(news)
+        if is_international_source(news.get("source", "")):
+            news["title"] = translate_to_persian(news.get("title", ""))
+            news["description"] = translate_to_persian(news.get("description", ""))
 
         send_news(news)
 
