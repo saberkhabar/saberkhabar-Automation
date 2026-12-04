@@ -176,104 +176,80 @@ def make_complete_title(title, description):
 
 
 def make_caption(news):
-    description = news.get("description", "")
+    description = (news.get("description", "") or "").strip()
     title = make_complete_title(news.get("title", ""), description)
+    title = title.replace("یادواره شهدای خانگی", "یادواره خانگی شهدا")
 
-    title = title.replace(
-        "یادواره شهدای خانگی",
-        "یادواره خانگی شهدا"
-    )
-
-    # متن فقط با اطلاعات موجود بازآرایی می‌شود؛ جزئیات تازه‌ای اضافه نمی‌کنیم.
-    description = trim_at_sentence(description)
-    sentences = re.split(r"(?<=[.!?؟۔])\s+", description)
-    paragraphs = []
-    for index in range(0, len(sentences), 2):
-        paragraph = " ".join(sentences[index:index + 2]).strip()
-        if paragraph:
-            paragraphs.append(paragraph)
-    body = "\n\n".join(paragraphs) if paragraphs else description
-
-    caption = (
-        f"📢 *{title}*\n\n"
-        f"{body}"
-    )
-
-    # لینک اختصاصی کانال حفظ می‌شود؛ نام و لینک منبع خبر درج نمی‌شود.
+    caption = f"📢 {title}"
+    if description:
+        caption += "\n\n" + description
     caption += (
-        "\n\n🔔 *برای دنبال‌کردن نبض خبر:*\n"
-        "[https://ble.ir/nbzkhabar](https://ble.ir/nbzkhabar)"
+        "\n\n🔔 برای دنبال‌کردن نبض خبر:"
+        "\nhttps://ble.ir/nbzkhabar"
     )
-
     return caption
+
+
+def split_message(text, limit=3800):
+    """Split long posts at paragraph or sentence boundaries."""
+    text = (text or "").strip()
+    chunks = []
+    while len(text) > limit:
+        cut = text.rfind("\n\n", 0, limit)
+        if cut < limit // 2:
+            cut = text.rfind("।", 0, limit)
+        if cut < limit // 2:
+            cut = text.rfind(".", 0, limit)
+        if cut < limit // 2:
+            cut = limit
+        else:
+            cut += 1
+        chunks.append(text[:cut].strip())
+        text = text[cut:].strip()
+    if text:
+        chunks.append(text)
+    return chunks
 
 
 def send_news(news):
     caption = make_caption(news)
     image_url = news.get("image_url", "")
+    title = make_complete_title(news.get("title", ""), news.get("description", ""))
 
     if image_url.startswith(("https://", "http://")):
         try:
             img = requests.get(image_url, timeout=30)
             img.raise_for_status()
-
-            content_type = img.headers.get(
-                "Content-Type", ""
-            ).split(";")[0].lower()
-
+            content_type = img.headers.get("Content-Type", "").split(";")[0].lower()
             if not content_type.startswith("image/"):
                 raise ValueError("فایل تصویر معتبر نیست.")
-
             if not img.content or len(img.content) > 8 * 1024 * 1024:
                 raise ValueError("حجم یا محتوای تصویر معتبر نیست.")
 
-            response = requests.post(
+            photo_response = requests.post(
                 f"{BASE_URL}/sendPhoto",
-                data={
-                    "chat_id": CHANNEL,
-                    "caption": caption
-                },
-                files={
-                    "photo": (
-                        "news-image",
-                        img.content,
-                        content_type
-                    )
-                },
+                data={"chat_id": CHANNEL, "caption": f"📢 {title[:900]}"},
+                files={"photo": ("news-image", img.content, content_type)},
                 timeout=60
             )
-
+            photo_result = photo_response.json()
+            if not photo_result.get("ok"):
+                raise RuntimeError(str(photo_result))
         except Exception as error:
             print("تصویر ارسال نشد:", error)
 
-            response = requests.post(
-                f"{BASE_URL}/sendMessage",
-                json={
-                    "chat_id": CHANNEL,
-                    "text": caption,
-                    "parse_mode": "HTML"
-                },
-                timeout=30
-            )
-
-    else:
+    # متن کامل خبر جداگانه ارسال می‌شود تا محدودیت کپشن عکس باعث حذف اسامی و جزئیات نشود.
+    for part in split_message(caption):
         response = requests.post(
             f"{BASE_URL}/sendMessage",
-            json={
-                "chat_id": CHANNEL,
-                "text": caption
-            },
+            json={"chat_id": CHANNEL, "text": part},
             timeout=30
         )
+        result = response.json()
+        if not result.get("ok"):
+            raise RuntimeError(f"خطا در ارسال متن به بله: {result}")
 
-    result = response.json()
-
-    if not result.get("ok"):
-        raise RuntimeError(
-            f"خطا در ارسال به بله: {result}"
-        )
-
-    print("خبر ارسال شد:", news.get("title", ""))
+    print("خبر و متن کامل ارسال شد:", news.get("title", ""))
 
 
 def main():
