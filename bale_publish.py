@@ -8,7 +8,7 @@ import requests
 from bale_news_search import search_news
 
 TOKEN = os.environ.get("BALE_TOKEN")
-CHANNEL = "@shaftkhabar"
+CHANNEL = "@nbzkhabar"
 STATE_FILE = "sent_news.json"
 
 if not TOKEN:
@@ -96,8 +96,8 @@ def make_caption(news):
 
     caption += (
         "\n\n📢 <b>اخبار شفت را دنبال کنید:</b>\n"
-        '<a href="https://ble.ir/shaftkhabar">'
-        "https://ble.ir/shaftkhabar</a>"
+        '<a href="https://ble.ir/nbzkhabar">'
+        "https://ble.ir/nbzkhabar</a>"
     )
 
     return caption
