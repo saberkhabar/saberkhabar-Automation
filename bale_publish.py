@@ -67,19 +67,38 @@ def trim_at_sentence(description, limit=450):
 
     return description[:endings[0].end()].strip()
 
+def make_complete_title(title, description):
+    title = (title or "").strip()
+    description = (description or "").strip()
+
+    # اگر تیتر با حرف اضافه یا رابط ناتمام مانده باشد،
+    # از نخستین جمله کامل توضیحات به‌عنوان تیتر استفاده می‌کنیم.
+    dangling_endings = {
+        "در", "با", "برای", "از", "به", "و", "که",
+        "تا", "اما", "یا", "بر", "پس", "اگر", "همچنین"
+    }
+
+    last_word = re.sub(r"[،؛:…\-]+$", "", title).split()
+    if last_word and last_word[-1] in dangling_endings:
+        match = re.search(r".*?[.!?؟۔](?=\s|$)", description)
+        if match and len(match.group(0).strip()) >= 15:
+            title = match.group(0).strip()
+
+    return title or "خبر جدید"
+
+
 def make_caption(news):
-    title = news.get("title", "خبر محلی شفت")
+    description = news.get("description", "")
+    title = make_complete_title(news.get("title", ""), description)
 
     title = title.replace(
         "یادواره شهدای خانگی",
         "یادواره خانگی شهدا"
     )
 
-    description = news.get("description", "")
     source = news.get("source", "")
-    news_link = news.get("link", "")
 
-    # جلوگیری از طولانی شدن بیش از حد پیام
+    # جلوگیری از طولانی شدن بیش از حد پیام و قطع نشدن وسط جمله
     description = trim_at_sentence(description)
 
     caption = (
@@ -90,12 +109,8 @@ def make_caption(news):
     if source:
         caption += f"\n\nمنبع: {html.escape(source)}"
 
-    if news_link:
-        safe_link = html.escape(news_link, quote=True)
-        caption += f'\n<a href="{safe_link}">لینک خبر اصلی</a>'
-
     caption += (
-        "\n\n📢 <b>اخبار شفت را دنبال کنید:</b>\n"
+        "\n\n📢 <b>نبض خبر را دنبال کنید:</b>\n"
         '<a href="https://ble.ir/nbzkhabar">'
         "https://ble.ir/nbzkhabar</a>"
     )
@@ -199,8 +214,14 @@ def main():
 
     sent_ids = set(state)
 
-    # انتشار فقط یک خبر جدید در هر اجرا
+    # انتشار حداکثر سه خبر تازه در هر اجرا
+    published_count = 0
+    max_per_run = 3
+
     for news in news_list:
+        if published_count >= max_per_run:
+            break
+
         news_id = get_news_id(news)
 
         if news_id in sent_ids:
@@ -209,12 +230,15 @@ def main():
         send_news(news)
 
         state.append(news_id)
+        sent_ids.add(news_id)
         save_state(state)
 
-        print("ارسال یک خبر جدید تمام شد.")
-        return
+        published_count += 1
 
-    print("خبر جدیدی برای انتشار وجود ندارد.")
+    if published_count:
+        print(f"انتشار {published_count} خبر جدید تمام شد.")
+    else:
+        print("خبر جدیدی برای انتشار وجود ندارد.")
 
 
 if __name__ == "__main__":
