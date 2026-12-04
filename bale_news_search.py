@@ -2,6 +2,7 @@
 import os
 import re
 import html
+import json
 import time
 import requests
 import xml.etree.ElementTree as ET
@@ -18,7 +19,7 @@ from urllib.parse import urlparse, parse_qs, urljoin, quote_plus
 # انتشار خودکار غیرفعال است.
 # =====================================================
 
-VERSION = 31
+VERSION = 32
 DAYS_BACK = 2
 HEADERS = {"User-Agent": "Mozilla/5.0"}
 
@@ -492,6 +493,69 @@ def get_news_data(item):
 # =====================================================
 # دریافت RSS
 # =====================================================
+
+
+
+
+def extract_full_article(news):
+    """Extract public article text; never bypass logins, paywalls, or access controls."""
+    url = (news.get("link") or "").strip()
+    if not url.startswith(("http://", "https://")):
+        return news
+    try:
+        response = requests.get(url, headers=HEADERS, timeout=18)
+        response.raise_for_status()
+        if len(response.content) > 5_000_000:
+            return news
+        soup = BeautifulSoup(response.content, "html.parser")
+        candidates = []
+
+        def collect_bodies(value):
+            if isinstance(value, dict):
+                body = value.get("articleBody")
+                if isinstance(body, str) and len(body.strip()) > 200:
+                    candidates.append(body.strip())
+                for child in value.values():
+                    collect_bodies(child)
+            elif isinstance(value, list):
+                for child in value:
+                    collect_bodies(child)
+
+        for script in soup.select('script[type="application/ld+json"]'):
+            try:
+                collect_bodies(json.loads(script.string or script.get_text()))
+            except (ValueError, TypeError):
+                pass
+
+        for selector in (
+            "article", "[itemprop='articleBody']", ".article-body",
+            ".article__body", ".story-body", ".story-content",
+            ".post-content", ".entry-content", "main"
+        ):
+            node = soup.select_one(selector)
+            if not node:
+                continue
+            for unwanted in node.select(
+                "script, style, nav, aside, footer, form, "
+                ".related, .comments, .social, .share, .advertisement, .ad"
+            ):
+                unwanted.decompose()
+            body = "\n\n".join(
+                line.strip() for line in node.stripped_strings if line.strip()
+            )
+            if len(body) > 250:
+                candidates.append(body)
+
+        if candidates:
+            full_text = max(candidates, key=len).strip()
+            full_text = re.sub(r"\n{3,}", "\n\n", full_text)
+            if len(full_text) > max(250, len(news.get("description", "")) * 1.25):
+                news["description"] = full_text
+                news["full_text_extracted"] = True
+                print("متن کامل خبر استخراج شد.")
+    except Exception as error:
+        print("استخراج متن کامل ممکن نشد:", type(error).__name__)
+    return news
 
 
 def translate_to_persian(text):
@@ -1158,6 +1222,13 @@ def search_news():
             final_news.append(news)
 
     duplicate_count = len(local_news) - len(final_news)
+
+    # متن کامل صفحات عمومی ناشران را دریافت می‌کنیم؛ در صورت شکست، خلاصه RSS می‌ماند.
+    for news in final_news:
+        extract_full_article(news)
+        if is_international_source(news.get("source", "")):
+            news["title"] = translate_to_persian(news.get("title", ""))
+            news["description"] = translate_to_persian(news.get("description", ""))
 
     # گزارش متنی
     print("\n")
