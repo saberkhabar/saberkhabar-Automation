@@ -18,16 +18,34 @@ from urllib.parse import urlparse, parse_qs, urljoin
 # انتشار خودکار غیرفعال است.
 # =====================================================
 
-VERSION = 28
-DAYS_BACK = 7
+VERSION = 29
+DAYS_BACK = 2
 HEADERS = {"User-Agent": "Mozilla/5.0"}
 
 RSS_SOURCES = {
-    "خبرگزاری مهر": "https://www.mehrnews.com/rss",
+    # خبرگزاری‌ها و رسانه‌های سراسری ایران
     "ایسنا": "https://www.isna.ir/rss",
+    "خبرگزاری مهر": "https://www.mehrnews.com/rss",
     "صداوسیما": "https://www.irib-news.ir/fa/rss/allnews?",
     "باشگاه خبرنگاران جوان": "https://www.yjc.ir/fa/rss/allnews",
     "تابناک": "https://www.tabnak.ir/fa/rss/allnews",
+    "خبرآنلاین": "https://www.khabaronline.ir/rss",
+    "عصر ایران": "https://www.asriran.com/fa/rss/allnews",
+    "انتخاب": "https://www.entekhab.ir/fa/rss/allnews",
+    "ایرنا": "https://www.irna.ir/rss",
+    "تسنیم": "https://www.tasnimnews.ir/fa/rss/feed/0/0/8/1/TopStories",
+    # منابعی که فید مستقیم پایدارشان در دسترس نیست، از جست‌وجوی خبری دریافت می‌شوند
+    "فارس (جست‌وجوی خبری)": "https://news.google.com/rss/search?q=site%3Afarsnews.ir&hl=fa&gl=IR&ceid=IR%3Afa",
+    "دانشجو (جست‌وجوی خبری)": "https://news.google.com/rss/search?q=site%3Asnn.ir&hl=fa&gl=IR&ceid=IR%3Afa",
+    "کارآنلاین (جست‌وجوی خبری)": "https://news.google.com/rss/search?q=site%3Akar-online.com&hl=fa&gl=IR&ceid=IR%3Afa",
+    # پوشش جهان؛ منابع فارسی و رسانه‌های بین‌المللی
+    "BBC فارسی": "https://news.google.com/rss/search?q=site%3Abbc.com%2Fpersian&hl=fa&gl=IR&ceid=IR%3Afa",
+    "دویچه‌وله فارسی": "https://news.google.com/rss/search?q=site%3Adw.com%2Ffa-ir&hl=fa&gl=IR&ceid=IR%3Afa",
+    "رادیو فردا": "https://news.google.com/rss/search?q=site%3Aradiofarda.com&hl=fa&gl=IR&ceid=IR%3Afa",
+    "ایران اینترنشنال": "https://news.google.com/rss/search?q=site%3Airanintl.com%2Ffa&hl=fa&gl=IR&ceid=IR%3Afa",
+    "رویترز (جست‌وجوی خبری)": "https://news.google.com/rss/search?q=site%3Areuters.com%2Fworld&hl=fa&gl=IR&ceid=IR%3Afa",
+    "آسوشیتدپرس (جست‌وجوی خبری)": "https://news.google.com/rss/search?q=site%3Aapnews.com&hl=fa&gl=IR&ceid=IR%3Afa",
+    "الجزیره (جست‌وجوی خبری)": "https://news.google.com/rss/search?q=site%3Aaljazeera.com&hl=fa&gl=IR&ceid=IR%3Afa",
 }
 
 TELEGRAM_CHANNELS = {
@@ -42,17 +60,13 @@ TELEGRAM_CHANNELS = {
 }
 
 BING_QUERIES = [
-    '"شهرستان شفت"',
-    '"شفت گیلان"',
-    '"احمدسرگوراب"',
-    '"امامزاده ابراهیم" شفت',
-    '"سیاهمزگی"',
-    '"چوبر" شفت',
-    '"نصیرمحله" شفت',
-    '"جیرده" شفت',
-    '"ملاسرا" شفت',
-    '"ویسرود" شفت',
-    '"چناررودخان" شفت',
+    "آخرین اخبار مهم ایران",
+    "مهمترین اخبار جهان",
+    "اخبار اقتصاد ایران و جهان",
+    "اخبار علم فناوری و سلامت",
+    "اخبار ورزشی ایران و جهان",
+    "اخبار جامعه و حوادث ایران",
+    "تحولات سیاسی و بین المللی خاورمیانه",
 ]
 
 LOCAL_WORDS = [
@@ -676,7 +690,7 @@ def search_bing(query):
         for item in items:
 
             news = get_news_data(item)
-            news["source"] = "Bing News"
+            news["source"] = get_child_text(item, "source") or "جست‌وجوی خبری"
 
             news_list.append(news)
 
@@ -892,9 +906,9 @@ def write_github_summary(news_list):
         return
 
     lines = [
-        "# گزارش اخبار شهرستان شفت - نسخه 28",
+        "# گزارش اخبار ایران و جهان - نسخه 29",
         "",
-        "محدوده: شفت، احمدسرگوراب و روستاهای مرتبط",
+        "پوشش: اخبار ایران و جهان",
         "",
         "انتشار خودکار غیرفعال است.",
         "",
@@ -994,7 +1008,6 @@ def search_news():
     old_count = 0
     missing_date_count = 0
     future_count = 0
-    not_local_count = 0
     empty_count = 0
     promo_count = 0
     image_count = 0
@@ -1015,10 +1028,6 @@ def search_news():
 
         if not title and not description:
             empty_count += 1
-            continue
-
-        if not is_local_news(title, description):
-            not_local_count += 1
             continue
 
         local_count += 1
@@ -1083,11 +1092,10 @@ def search_news():
     # گزارش متنی
     print("\n")
     print("=" * 50)
-    print("گزارش اخبار شهرستان شفت - نسخه 28")
+    print("گزارش اخبار ایران و جهان - نسخه 29")
     print("=" * 50)
 
-    print("محدوده: شفت، احمدسرگوراب و روستاهای مرتبط")
-    print("اخبار عمومی رشت و فومن پذیرفته نمی‌شوند.")
+    print("پوشش: اخبار سراسری ایران و جهان")
     print("بازه بررسی:", DAYS_BACK, "روز اخیر")
 
     print("کل موارد دریافتی:", len(all_news))
@@ -1097,9 +1105,8 @@ def search_news():
     print("خبرهای قدیمی:", old_count)
     print("خبرهای بدون تاریخ:", missing_date_count)
     print("خبرهای دارای تاریخ آینده:", future_count)
-    print("موارد نامرتبط:", not_local_count)
     print("موارد خالی:", empty_count)
-    print("خبرهای محلی در بازه زمانی:", len(local_news))
+    print("خبرهای ایران و جهان در بازه زمانی:", len(local_news))
     print("خبرهای تکراری حذف‌شده:", duplicate_count)
     print("خبرهای دارای تصویر:", image_count)
     print("خبرهای نهایی:", len(final_news))
@@ -1136,8 +1143,8 @@ def search_news():
     write_github_summary(final_news)
 
     print("\nپایان گزارش")
-    print("نسخه 28 اجرا شد.")
-    print("انتشار خودکار غیرفعال است.")
+    print("نسخه 29 اجرا شد.")
+    print("این فایل فقط خبرها را گردآوری و گزارش می‌کند؛ انتشار در فایل ناشر انجام می‌شود.")
 
     return final_news
 
