@@ -10,7 +10,7 @@ from bs4 import BeautifulSoup
 from difflib import SequenceMatcher
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
-from urllib.parse import urlparse, parse_qs, urljoin
+from urllib.parse import urlparse, parse_qs, urljoin, quote_plus
 
 
 # =====================================================
@@ -18,9 +18,18 @@ from urllib.parse import urlparse, parse_qs, urljoin
 # انتشار خودکار غیرفعال است.
 # =====================================================
 
-VERSION = 30
+VERSION = 31
 DAYS_BACK = 2
 HEADERS = {"User-Agent": "Mozilla/5.0"}
+
+def google_news_rss(query, region="US", language="en"):
+    encoded = quote_plus(query)
+    return (
+        "https://news.google.com/rss/search?q="
+        + encoded
+        + f"&hl={language}-{region}&gl={region}&ceid={region}:{language}"
+    )
+
 
 RSS_SOURCES = {
     # خبرگزاری‌ها و رسانه‌های سراسری ایران
@@ -44,6 +53,32 @@ RSS_SOURCES = {
     "رویترز (جست‌وجوی خبری)": "https://news.google.com/rss/search?q=site%3Areuters.com%2Fworld&hl=fa&gl=IR&ceid=IR%3Afa",
     "آسوشیتدپرس (جست‌وجوی خبری)": "https://news.google.com/rss/search?q=site%3Aapnews.com&hl=fa&gl=IR&ceid=IR%3Afa",
     "الجزیره (جست‌وجوی خبری)": "https://news.google.com/rss/search?q=site%3Aaljazeera.com&hl=fa&gl=IR&ceid=IR%3Afa",
+    # رسانه‌های معتبر آمریکا
+    "Associated Press - آمریکا": google_news_rss("site:apnews.com", "US"),
+    "The New York Times - آمریکا": google_news_rss("site:nytimes.com", "US"),
+    "The Washington Post - آمریکا": google_news_rss("site:washingtonpost.com", "US"),
+    "NPR - آمریکا": google_news_rss("site:npr.org", "US"),
+    "NBC News - آمریکا": google_news_rss("site:nbcnews.com", "US"),
+    "ABC News - آمریکا": google_news_rss("site:abcnews.go.com", "US"),
+    "CBS News - آمریکا": google_news_rss("site:cbsnews.com", "US"),
+    "CNN - آمریکا": google_news_rss("site:cnn.com", "US"),
+    # رسانه‌های بریتانیا
+    "BBC News - بریتانیا": google_news_rss("site:bbc.com/news", "GB"),
+    "The Guardian - بریتانیا": google_news_rss("site:theguardian.com", "GB"),
+    "Sky News - بریتانیا": google_news_rss("site:news.sky.com", "GB"),
+    "The Independent - بریتانیا": google_news_rss("site:independent.co.uk", "GB"),
+    "Financial Times - بریتانیا": google_news_rss("site:ft.com", "GB"),
+    # رسانه‌های اروپا
+    "Deutsche Welle - آلمان": google_news_rss("site:dw.com", "DE"),
+    "Der Spiegel - آلمان": google_news_rss("site:spiegel.de", "DE"),
+    "France 24 - فرانسه": google_news_rss("site:france24.com", "FR"),
+    "Euronews - اروپا": google_news_rss("site:euronews.com", "FR"),
+    "Politico Europe - اروپا": google_news_rss("site:politico.eu", "BE"),
+    "The Local - اروپا": google_news_rss("site:thelocal.com", "DE"),
+    # خبرهای فوری بین‌المللی از رسانه‌های معتبر
+    "خبر فوری آمریکا": google_news_rss("breaking news when:1d (site:apnews.com OR site:reuters.com OR site:cnn.com OR site:nbcnews.com)", "US"),
+    "خبر فوری بریتانیا": google_news_rss("breaking news when:1d (site:bbc.com OR site:theguardian.com OR site:news.sky.com)", "GB"),
+    "خبر فوری اروپا": google_news_rss("breaking news when:1d (site:dw.com OR site:france24.com OR site:euronews.com)", "DE"),
 }
 
 TELEGRAM_CHANNELS = {
@@ -458,6 +493,48 @@ def get_news_data(item):
 # دریافت RSS
 # =====================================================
 
+
+def translate_to_persian(text):
+    """ترجمه متن انگلیسی به فارسی؛ در صورت خطا، متن اصلی را برمی‌گرداند."""
+    text = (text or "").strip()
+    if not text:
+        return text
+    try:
+        response = requests.get(
+            "https://translate.googleapis.com/translate_a/single",
+            params={
+                "client": "gtx",
+                "sl": "auto",
+                "tl": "fa",
+                "dt": "t",
+                "q": text[:4500],
+            },
+            headers=HEADERS,
+            timeout=20,
+        )
+        response.raise_for_status()
+        data = response.json()
+        translated = "".join(
+            part[0] for part in data[0] if part and part[0]
+        ).strip()
+        return translated or text
+    except Exception as error:
+        print("ترجمه خبر ناموفق بود:", error)
+        return text
+
+
+def is_international_source(name):
+    markers = (
+        "Associated Press", "The New York Times", "The Washington Post",
+        "NPR", "NBC News", "ABC News", "CBS News", "CNN",
+        "BBC News", "The Guardian", "Sky News", "The Independent",
+        "Financial Times", "Deutsche Welle", "Der Spiegel",
+        "France 24", "Euronews", "Politico Europe", "The Local",
+        "خبر فوری آمریکا", "خبر فوری بریتانیا", "خبر فوری اروپا",
+    )
+    return any(marker in name for marker in markers)
+
+
 def fetch_rss(name, url):
 
     try:
@@ -479,7 +556,9 @@ def fetch_rss(name, url):
 
             news = get_news_data(item)
             news["source"] = name
-
+            if is_international_source(name):
+                news["title"] = translate_to_persian(news.get("title", ""))
+                news["description"] = translate_to_persian(news.get("description", ""))
             news_list.append(news)
 
         register_source(name, len(news_list))
