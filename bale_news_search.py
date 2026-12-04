@@ -18,7 +18,7 @@ from urllib.parse import urlparse, parse_qs, urljoin
 # انتشار خودکار غیرفعال است.
 # =====================================================
 
-VERSION = 29
+VERSION = 30
 DAYS_BACK = 2
 HEADERS = {"User-Agent": "Mozilla/5.0"}
 
@@ -41,8 +41,6 @@ RSS_SOURCES = {
     # پوشش جهان؛ منابع فارسی و رسانه‌های بین‌المللی
     "BBC فارسی": "https://news.google.com/rss/search?q=site%3Abbc.com%2Fpersian&hl=fa&gl=IR&ceid=IR%3Afa",
     "دویچه‌وله فارسی": "https://news.google.com/rss/search?q=site%3Adw.com%2Ffa-ir&hl=fa&gl=IR&ceid=IR%3Afa",
-    "رادیو فردا": "https://news.google.com/rss/search?q=site%3Aradiofarda.com&hl=fa&gl=IR&ceid=IR%3Afa",
-    "ایران اینترنشنال": "https://news.google.com/rss/search?q=site%3Airanintl.com%2Ffa&hl=fa&gl=IR&ceid=IR%3Afa",
     "رویترز (جست‌وجوی خبری)": "https://news.google.com/rss/search?q=site%3Areuters.com%2Fworld&hl=fa&gl=IR&ceid=IR%3Afa",
     "آسوشیتدپرس (جست‌وجوی خبری)": "https://news.google.com/rss/search?q=site%3Aapnews.com&hl=fa&gl=IR&ceid=IR%3Afa",
     "الجزیره (جست‌وجوی خبری)": "https://news.google.com/rss/search?q=site%3Aaljazeera.com&hl=fa&gl=IR&ceid=IR%3Afa",
@@ -899,7 +897,7 @@ def write_github_summary(news_list):
         return
 
     lines = [
-        "# گزارش اخبار ایران و جهان - نسخه 29",
+        "# گزارش اخبار ایران و جهان - نسخه 30",
         "",
         "پوشش: اخبار ایران و جهان",
         "",
@@ -1136,7 +1134,7 @@ def search_news():
     write_github_summary(final_news)
 
     print("\nپایان گزارش")
-    print("نسخه 29 اجرا شد.")
+    print("نسخه 30 اجرا شد.")
     print("این فایل فقط خبرها را گردآوری و گزارش می‌کند؛ انتشار در فایل ناشر انجام می‌شود.")
 
     return final_news
