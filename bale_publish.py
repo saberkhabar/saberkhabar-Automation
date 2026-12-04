@@ -4,6 +4,7 @@ import json
 import hashlib
 import html
 import requests
+from difflib import SequenceMatcher
 
 from bale_news_search import search_news
 
@@ -200,7 +201,7 @@ def make_caption(news):
 
     # لینک اختصاصی کانال حفظ می‌شود؛ نام و لینک منبع خبر درج نمی‌شود.
     caption += (
-        "\n\n📢 <b>نبض خبر را دنبال کنید:</b>\n"
+        "\n\n🔔 <b>برای دنبال‌کردن نبض خبر:</b>\n"
         '<a href="https://ble.ir/nbzkhabar">'
         "https://ble.ir/nbzkhabar</a>"
     )
