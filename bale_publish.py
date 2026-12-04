@@ -10,6 +10,7 @@ from bale_news_search import search_news
 TOKEN = os.environ.get("BALE_TOKEN")
 CHANNEL = "@nbzkhabar"
 STATE_FILE = "sent_news.json"
+TOPIC_STATE_FILE = "sent_topics.json"
 
 if not TOKEN:
     raise ValueError("BALE_TOKEN پیدا نشد.")
@@ -46,7 +47,93 @@ def save_state(ids):
     with open(STATE_FILE, "w", encoding="utf-8") as f:
         json.dump(ids[-3000:], f, ensure_ascii=False, indent=2)
 
-def trim_at_sentence(description, limit=450):
+
+def load_topic_state():
+    if not os.path.exists(TOPIC_STATE_FILE):
+        return []
+    try:
+        with open(TOPIC_STATE_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, list) else []
+    except (OSError, json.JSONDecodeError):
+        return []
+
+
+def save_topic_state(topics):
+    with open(TOPIC_STATE_FILE, "w", encoding="utf-8") as f:
+        json.dump(topics[-1000:], f, ensure_ascii=False, indent=2)
+
+
+def normalize_topic(title):
+    title = (title or "").replace("ي", "ی").replace("ك", "ک")
+    title = re.sub(r"[^\\w\\s]", " ", title.lower())
+    words = title.split()
+    stop_words = {
+        "از", "به", "در", "با", "برای", "و", "که", "را", "این",
+        "آن", "یک", "شد", "شود", "است", "هست", "اعلام", "کرد",
+        "کرده", "می", "استان", "فردا", "امروز", "دیروز",
+        "شنبه", "یکشنبه", "دوشنبه", "سهشنبه", "چهارشنبه",
+        "پنجشنبه", "جمعه"
+    }
+    synonyms = {
+        "مدرسه": "مدارس",
+        "غیرحضوری": "تعطیلی_آموزشی",
+        "تعطیل": "تعطیلی_آموزشی",
+        "تعطیلی": "تعطیلی_آموزشی",
+    }
+    return {
+        synonyms.get(word, word)
+        for word in words
+        if word not in stop_words and len(word) > 1
+    }
+
+
+def extract_explicit_dates(title):
+    title = (title or "").replace("ي", "ی").replace("ك", "ک")
+    month_names = (
+        "فروردین|اردیبهشت|خرداد|تیر|مرداد|شهریور|مهر|آبان|آذر|دی|بهمن|اسفند|"
+        "ژانویه|فوریه|مارس|آوریل|مه|ژوئن|ژوئیه|اوت|سپتامبر|اکتبر|نوامبر|دسامبر"
+    )
+    numbers = re.findall(r"(?<!\\w)\\d{1,4}(?!\\w)", title)
+    months = re.findall(month_names, title)
+    return set(numbers + months)
+
+
+def is_material_update(title, old_title):
+    new_dates = extract_explicit_dates(title)
+    old_dates = extract_explicit_dates(old_title)
+    if new_dates and old_dates and new_dates != old_dates:
+        return True
+    update_words = {
+        "لغو", "تمدید", "اصلاح", "تغییر", "تصویب", "تکذیب",
+        "مجدد", "نهایی", "بهروزرسانی"
+    }
+    normalized = (title or "").replace("ي", "ی").replace("ك", "ک")
+    return any(word in normalized for word in update_words)
+
+
+def is_same_topic(title, old_title):
+    new_words = normalize_topic(title)
+    old_words = normalize_topic(old_title)
+    if len(new_words) < 2 or len(old_words) < 2:
+        return False
+    overlap = len(new_words & old_words) / min(len(new_words), len(old_words))
+    similarity = SequenceMatcher(
+        None, " ".join(sorted(new_words)), " ".join(sorted(old_words))
+    ).ratio()
+    return overlap >= 0.60 or similarity >= 0.76
+
+
+def is_topic_already_sent(title, topics):
+    for old in topics:
+        old_title = old.get("title", "") if isinstance(old, dict) else str(old)
+        if is_material_update(title, old_title):
+            continue
+        if is_same_topic(title, old_title):
+            return True
+    return False
+
+def trim_at_sentence(description, limit=900):
     description = (description or "").strip()
 
     if len(description) <= limit:
@@ -96,21 +183,24 @@ def make_caption(news):
         "یادواره خانگی شهدا"
     )
 
-    source = news.get("source", "")
-
-    # جلوگیری از طولانی شدن بیش از حد پیام و قطع نشدن وسط جمله
+    # متن فقط با اطلاعات موجود بازآرایی می‌شود؛ جزئیات تازه‌ای اضافه نمی‌کنیم.
     description = trim_at_sentence(description)
+    sentences = re.split(r"(?<=[.!?؟۔])\\s+", description)
+    paragraphs = []
+    for index in range(0, len(sentences), 2):
+        paragraph = " ".join(sentences[index:index + 2]).strip()
+        if paragraph:
+            paragraphs.append(paragraph)
+    body = "\\n\\n".join(paragraphs) if paragraphs else description
 
     caption = (
-        f"📰 <b>{html.escape(title)}</b>\n\n"
-        f"{html.escape(description)}"
+        f"📢 <b>{html.escape(title)}</b>\\n\\n"
+        f"{html.escape(body)}"
     )
 
-    if source:
-        caption += f"\n\nمنبع: {html.escape(source)}"
-
+    # لینک اختصاصی کانال حفظ می‌شود؛ نام و لینک منبع خبر درج نمی‌شود.
     caption += (
-        "\n\n📢 <b>نبض خبر را دنبال کنید:</b>\n"
+        "\\n\\n📢 <b>نبض خبر را دنبال کنید:</b>\\n"
         '<a href="https://ble.ir/nbzkhabar">'
         "https://ble.ir/nbzkhabar</a>"
     )
@@ -213,6 +303,7 @@ def main():
         return
 
     sent_ids = set(state)
+    topic_history = load_topic_state()
 
     # انتشار حداکثر سه خبر تازه در هر اجرا
     published_count = 0
@@ -227,11 +318,25 @@ def main():
         if news_id in sent_ids:
             continue
 
+        # جلوگیری از انتشار دوباره یک رویداد با تیتر یا منبع متفاوت
+        if is_topic_already_sent(news.get("title", ""), topic_history):
+            print("خبر تکراری از نظر موضوعی رد شد:", news.get("title", ""))
+            state.append(news_id)
+            sent_ids.add(news_id)
+            save_state(state)
+            continue
+
         send_news(news)
 
         state.append(news_id)
         sent_ids.add(news_id)
         save_state(state)
+
+        topic_history.append({
+            "title": news.get("title", ""),
+            "date_text": news.get("date_text", "")
+        })
+        save_topic_state(topic_history)
 
         published_count += 1
 
