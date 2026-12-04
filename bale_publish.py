@@ -66,7 +66,7 @@ def save_topic_state(topics):
 
 def normalize_topic(title):
     title = (title or "").replace("ي", "ی").replace("ك", "ک")
-    title = re.sub(r"[^\\w\\s]", " ", title.lower())
+    title = re.sub(r"[^\w\s]", " ", title.lower())
     words = title.split()
     stop_words = {
         "از", "به", "در", "با", "برای", "و", "که", "را", "این",
@@ -94,7 +94,7 @@ def extract_explicit_dates(title):
         "فروردین|اردیبهشت|خرداد|تیر|مرداد|شهریور|مهر|آبان|آذر|دی|بهمن|اسفند|"
         "ژانویه|فوریه|مارس|آوریل|مه|ژوئن|ژوئیه|اوت|سپتامبر|اکتبر|نوامبر|دسامبر"
     )
-    numbers = re.findall(r"(?<!\\w)\\d{1,4}(?!\\w)", title)
+    numbers = re.findall(r"(?<!\w)\d{1,4}(?!\w)", title)
     months = re.findall(month_names, title)
     return set(numbers + months)
 
@@ -185,22 +185,22 @@ def make_caption(news):
 
     # متن فقط با اطلاعات موجود بازآرایی می‌شود؛ جزئیات تازه‌ای اضافه نمی‌کنیم.
     description = trim_at_sentence(description)
-    sentences = re.split(r"(?<=[.!?؟۔])\\s+", description)
+    sentences = re.split(r"(?<=[.!?؟۔])\s+", description)
     paragraphs = []
     for index in range(0, len(sentences), 2):
         paragraph = " ".join(sentences[index:index + 2]).strip()
         if paragraph:
             paragraphs.append(paragraph)
-    body = "\\n\\n".join(paragraphs) if paragraphs else description
+    body = "\n\n".join(paragraphs) if paragraphs else description
 
     caption = (
-        f"📢 <b>{html.escape(title)}</b>\\n\\n"
+        f"📢 <b>{html.escape(title)}</b>\\n\n"
         f"{html.escape(body)}"
     )
 
     # لینک اختصاصی کانال حفظ می‌شود؛ نام و لینک منبع خبر درج نمی‌شود.
     caption += (
-        "\\n\\n📢 <b>نبض خبر را دنبال کنید:</b>\\n"
+        "\n\n📢 <b>نبض خبر را دنبال کنید:</b>\n"
         '<a href="https://ble.ir/nbzkhabar">'
         "https://ble.ir/nbzkhabar</a>"
     )
