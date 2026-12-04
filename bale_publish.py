@@ -195,15 +195,14 @@ def make_caption(news):
     body = "\n\n".join(paragraphs) if paragraphs else description
 
     caption = (
-        f"📢 <b>{html.escape(title)}</b>\n\n"
-        f"{html.escape(body)}"
+        f"📢 *{title}*\n\n"
+        f"{body}"
     )
 
     # لینک اختصاصی کانال حفظ می‌شود؛ نام و لینک منبع خبر درج نمی‌شود.
     caption += (
-        "\n\n🔔 <b>برای دنبال‌کردن نبض خبر:</b>\n"
-        '<a href="https://ble.ir/nbzkhabar">'
-        "https://ble.ir/nbzkhabar</a>"
+        "\n\n🔔 *برای دنبال‌کردن نبض خبر:*\n"
+        "[https://ble.ir/nbzkhabar](https://ble.ir/nbzkhabar)"
     )
 
     return caption
@@ -232,8 +231,7 @@ def send_news(news):
                 f"{BASE_URL}/sendPhoto",
                 data={
                     "chat_id": CHANNEL,
-                    "caption": caption,
-                    "parse_mode": "HTML"
+                    "caption": caption
                 },
                 files={
                     "photo": (
@@ -263,8 +261,7 @@ def send_news(news):
             f"{BASE_URL}/sendMessage",
             json={
                 "chat_id": CHANNEL,
-                "text": caption,
-                "parse_mode": "HTML"
+                "text": caption
             },
             timeout=30
         )
