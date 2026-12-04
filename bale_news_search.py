@@ -1003,7 +1003,7 @@ def search_news():
     register_source("Bing", bing_count)
 
     # شمارنده‌ها
-    local_count = 0
+    candidate_count = 0
     ad_count = 0
     old_count = 0
     missing_date_count = 0
@@ -1030,7 +1030,7 @@ def search_news():
             empty_count += 1
             continue
 
-        local_count += 1
+        candidate_count += 1
 
         is_ad, reason = is_advertisement(
             title,
@@ -1100,7 +1100,7 @@ def search_news():
 
     print("کل موارد دریافتی:", len(all_news))
     print("موارد دارای تبلیغات کانال:", promo_count)
-    print("موارد محلی شناسایی‌شده:", local_count)
+    print("موارد خبری شناسایی‌شده:", candidate_count)
     print("تبلیغات حذف‌شده:", ad_count)
     print("خبرهای قدیمی:", old_count)
     print("خبرهای بدون تاریخ:", missing_date_count)
