@@ -49,14 +49,7 @@ RSS_SOURCES = {
 }
 
 TELEGRAM_CHANNELS = {
-    "شفت خبر": "shaft_khabar",
-    "گیل خبر": "gilkhabar",
-    "ندای گیلان": "guilannews",
-    "احمدسرگوراب": "ahmadsargoorab",
-    "گیلانستان": "gilanestan",
-    "رادیو گیلان": "namayandeh3oma",
-    "اخبار گیلان": "akhbaregilan",
-    "گیلان فارس": "gilanfars",
+    # کانال‌های محلی قدیمی در نسخه سراسری استفاده نمی‌شوند.
 }
 
 BING_QUERIES = [
