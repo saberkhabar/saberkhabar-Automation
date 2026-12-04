@@ -10,13 +10,21 @@ if not TOKEN:
 BASE = f"https://tapi.bale.ai/bot{TOKEN}"
 session = requests.Session()
 
+
 def call(method, params=None):
-    response = session.get(f"{BASE}/{method}", params=params or {}, timeout=35)
+    response = session.get(
+        f"{BASE}/{method}",
+        params=params or {},
+        timeout=35
+    )
     response.raise_for_status()
     data = response.json()
     if not data.get("ok"):
-        raise RuntimeError(f"{method} failed: {data.get('description', 'unknown API error')}")
+        raise RuntimeError(
+            f"{method} failed: {data.get('description', 'unknown API error')}"
+        )
     return data.get("result")
+
 
 try:
     me = call("getMe")
@@ -32,24 +40,33 @@ try:
         sys.exit(0)
 
     print("WEBHOOK_CONFIGURED: no")
-    updates = call("getUpdates", {"timeout": 0, "limit": 20})
-    chats = []
+    print("WAITING_FOR_UPDATES_SECONDS: 20")
+    updates = call("getUpdates", {"timeout": 20, "limit": 20})
+
+    private_messages = 0
+    callbacks = 0
+    other_updates = 0
+
     for update in updates or []:
         message = update.get("message") or update.get("edited_message")
-        if message and message.get("chat", {}).get("type") == "private":
-            chat_id = message["chat"].get("id")
-            if chat_id is not None and chat_id not in chats:
-                chats.append(chat_id)
+        callback = update.get("callback_query")
 
-    if chats:
-        print("PRIVATE_CHAT_IDS_FOUND:", len(chats))
-        for chat_id in chats:
-            print("PRIVATE_CHAT_ID:", chat_id)
-        print("UPDATE_CHECK: received private chat message(s)")
+        if message and (message.get("chat") or {}).get("type") == "private":
+            private_messages += 1
+        elif callback:
+            callbacks += 1
+        else:
+            other_updates += 1
+
+    print("TOTAL_UPDATES_RECEIVED:", len(updates or []))
+    print("PRIVATE_MESSAGES_RECEIVED:", private_messages)
+    print("CALLBACK_QUERIES_RECEIVED:", callbacks)
+    print("OTHER_UPDATES_RECEIVED:", other_updates)
+
+    if not updates:
+        print("UPDATE_CHECK: Bale API returned an empty update list.")
     else:
-        print("PRIVATE_CHAT_IDS_FOUND: 0")
-        print("UPDATE_CHECK: no private message update was available")
-        print("NEXT_STEP: send one more short message to the bot and rerun this test")
+        print("UPDATE_CHECK: Bale API returned update(s); no private IDs or message text printed.")
 
 except Exception as exc:
     print("CONNECTION_TEST_FAILED:", str(exc))
