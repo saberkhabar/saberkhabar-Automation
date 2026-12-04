@@ -1223,13 +1223,6 @@ def search_news():
 
     duplicate_count = len(local_news) - len(final_news)
 
-    # متن کامل صفحات عمومی ناشران را دریافت می‌کنیم؛ در صورت شکست، خلاصه RSS می‌ماند.
-    for news in final_news:
-        extract_full_article(news)
-        if is_international_source(news.get("source", "")):
-            news["title"] = translate_to_persian(news.get("title", ""))
-            news["description"] = translate_to_persian(news.get("description", ""))
-
     # گزارش متنی
     print("\n")
     print("=" * 50)
