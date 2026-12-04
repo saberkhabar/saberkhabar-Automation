@@ -46,8 +46,13 @@ try:
     private_messages = 0
     callbacks = 0
     other_updates = 0
+    update_types = {}
 
     for update in updates or []:
+        keys = [key for key in update.keys() if key != "update_id"]
+        update_type = ",".join(sorted(keys)) if keys else "unknown"
+        update_types[update_type] = update_types.get(update_type, 0) + 1
+
         message = update.get("message") or update.get("edited_message")
         callback = update.get("callback_query")
 
@@ -62,11 +67,15 @@ try:
     print("PRIVATE_MESSAGES_RECEIVED:", private_messages)
     print("CALLBACK_QUERIES_RECEIVED:", callbacks)
     print("OTHER_UPDATES_RECEIVED:", other_updates)
+    print("UPDATE_TYPES_START")
+    for update_type, count in sorted(update_types.items()):
+        print(f"{update_type}: {count}")
+    print("UPDATE_TYPES_END")
 
     if not updates:
         print("UPDATE_CHECK: Bale API returned an empty update list.")
     else:
-        print("UPDATE_CHECK: Bale API returned update(s); no private IDs or message text printed.")
+        print("UPDATE_CHECK: update types counted; no IDs, message text, or private details printed.")
 
 except Exception as exc:
     print("CONNECTION_TEST_FAILED:", str(exc))
