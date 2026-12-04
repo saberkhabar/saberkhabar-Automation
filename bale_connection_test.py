@@ -47,6 +47,8 @@ try:
     callbacks = 0
     other_updates = 0
     update_types = {}
+    chat_types = {}
+    sender_kinds = {}
 
     for update in updates or []:
         keys = [key for key in update.keys() if key != "update_id"]
@@ -55,6 +57,13 @@ try:
 
         message = update.get("message") or update.get("edited_message")
         callback = update.get("callback_query")
+
+        if message:
+            chat_type = (message.get("chat") or {}).get("type", "unknown")
+            chat_types[chat_type] = chat_types.get(chat_type, 0) + 1
+            sender = message.get("from") or {}
+            sender_kind = "bot" if sender.get("is_bot") else "human_or_unknown"
+            sender_kinds[sender_kind] = sender_kinds.get(sender_kind, 0) + 1
 
         if message and (message.get("chat") or {}).get("type") == "private":
             private_messages += 1
@@ -71,6 +80,14 @@ try:
     for update_type, count in sorted(update_types.items()):
         print(f"{update_type}: {count}")
     print("UPDATE_TYPES_END")
+    print("CHAT_TYPES_START")
+    for chat_type, count in sorted(chat_types.items()):
+        print(f"{chat_type}: {count}")
+    print("CHAT_TYPES_END")
+    print("SENDER_KINDS_START")
+    for sender_kind, count in sorted(sender_kinds.items()):
+        print(f"{sender_kind}: {count}")
+    print("SENDER_KINDS_END")
 
     if not updates:
         print("UPDATE_CHECK: Bale API returned an empty update list.")
