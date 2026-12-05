@@ -19,8 +19,11 @@ from urllib.parse import urlparse, parse_qs, urljoin, quote_plus
 # انتشار خودکار غیرفعال است.
 # =====================================================
 
-VERSION = 32
+VERSION = 33
 DAYS_BACK = 2
+MAX_ITEMS_PER_RSS = 6
+MAX_ITEMS_PER_BING = 5
+MAX_FINAL_NEWS = 15
 HEADERS = {"User-Agent": "Mozilla/5.0"}
 
 def google_news_rss(query, region="US", language="en"):
@@ -614,7 +617,7 @@ def fetch_rss(name, url):
         response.raise_for_status()
 
         root = ET.fromstring(response.content)
-        items = get_news_items(root)
+        items = get_news_items(root)[:MAX_ITEMS_PER_RSS]
 
         news_list = []
 
@@ -818,7 +821,7 @@ def search_bing(query):
         response.raise_for_status()
 
         root = ET.fromstring(response.content)
-        items = get_news_items(root)
+        items = get_news_items(root)[:MAX_ITEMS_PER_BING]
 
         news_list = []
 
@@ -1028,6 +1031,129 @@ def is_duplicate(news, accepted_news):
     return False
 
 
+
+# =====================================================
+# امتیازدهی به اهمیت و ظرفیت جلب توجه خبر
+# =====================================================
+
+VIRAL_KEYWORDS = (
+    "فوری", "بحران", "زلزله", "سیل", "هشدار", "تصمیم مهم",
+    "انتخابات", "رئیس جمهور", "نخست وزیر", "توافق", "تحریم",
+    "تورم", "قیمت", "بنزین", "دلار", "اقتصاد", "هوش مصنوعی",
+    "فناوری", "کشف", "درمان", "واکسن", "قهرمان", "فینال",
+    "جام جهانی", "رکورد", "ناسا", "فضا", "گوگل", "اپل",
+    "تغییر بزرگ", "تصویب", "لغو", "اعلام شد"
+)
+TOPIC_KEYWORDS = (
+    "سیاست", "اقتصاد", "فناوری", "علم", "سلامت", "ورزش",
+    "جامعه", "آموزش", "انرژی", "محیط زیست", "فرهنگ"
+)
+
+
+def related_source_count(news, pool):
+    title = normalize_text(news.get("title", ""))
+    sources = {news.get("source", "")}
+    for other in pool:
+        if other is news:
+            continue
+        other_title = normalize_text(other.get("title", ""))
+        if len(title) < 18 or len(other_title) < 18:
+            continue
+        if SequenceMatcher(None, title, other_title).ratio() >= 0.68 and other.get("source"):
+            sources.add(other.get("source"))
+    return len(sources)
+
+
+def score_news_attention(news, corroborating_sources=1):
+    title = news.get("title", "") or ""
+    description = news.get("description", "") or ""
+    text = normalize_text(title + " " + description)
+    score = 0
+    reasons = []
+
+    date = news.get("date")
+    if date:
+        age_hours = max(0, (datetime.now(timezone.utc) - date).total_seconds() / 3600)
+        if age_hours <= 2:
+            score += 25
+            reasons.append("بسیار تازه")
+        elif age_hours <= 6:
+            score += 21
+            reasons.append("تازه")
+        elif age_hours <= 12:
+            score += 16
+            reasons.append("منتشرشده در ۱۲ ساعت اخیر")
+        elif age_hours <= 24:
+            score += 11
+        else:
+            score += 5
+
+    points = min(20, max(0, corroborating_sources - 1) * 7)
+    score += points
+    if corroborating_sources >= 2:
+        reasons.append(f"پوشش چند منبع ({corroborating_sources})")
+
+    matched = [word for word in VIRAL_KEYWORDS if normalize_text(word) in text]
+    score += min(25, len(matched) * 5)
+    if matched:
+        reasons.append("موضوع پرکشش: " + "، ".join(matched[:2]))
+
+    topics = [word for word in TOPIC_KEYWORDS if normalize_text(word) in text]
+    score += min(15, len(topics) * 5)
+    if topics:
+        reasons.append("حوزه مورد توجه عمومی")
+
+    if news.get("image_url", "").startswith(("http://", "https://")):
+        score += 5
+        reasons.append("تصویر دارد")
+
+    if len(description) >= 350:
+        score += 10
+    elif len(description) >= 150:
+        score += 6
+    elif len(description) >= 60:
+        score += 3
+
+    return min(100, score), reasons
+
+
+def rank_and_select_news(news_list):
+    ranked = []
+    for news in news_list:
+        count = related_source_count(news, news_list)
+        score, reasons = score_news_attention(news, count)
+        item = dict(news)
+        item["trend_score"] = score
+        item["trend_reasons"] = reasons or ["تازگی و کیفیت کلی خبر"]
+        item["trend_region"] = "جهان" if is_international_source(item.get("source", "")) else "ایران"
+        ranked.append(item)
+
+    ranked.sort(
+        key=lambda item: (
+            item.get("trend_score", 0),
+            item.get("date") or datetime.min.replace(tzinfo=timezone.utc)
+        ),
+        reverse=True
+    )
+
+    selected = []
+    selected_ids = set()
+    for region in ("ایران", "جهان"):
+        for item in [x for x in ranked if x["trend_region"] == region][:5]:
+            selected.append(item)
+            selected_ids.add(id(item))
+
+    for item in ranked:
+        if len(selected) >= MAX_FINAL_NEWS:
+            break
+        if id(item) not in selected_ids:
+            selected.append(item)
+            selected_ids.add(id(item))
+
+    selected.sort(key=lambda item: item.get("trend_score", 0), reverse=True)
+    return selected[:MAX_FINAL_NEWS]
+
+
 # =====================================================
 # ساخت گزارش تصویری GitHub Actions
 # =====================================================
@@ -1041,7 +1167,9 @@ def write_github_summary(news_list):
         return
 
     lines = [
-        "# گزارش اخبار ایران و جهان - نسخه 30",
+        "# گزارش اخبار ایران و جهان - نسخه 33",
+        "",
+        "> امتیاز توجه احتمالی از ۱۰۰ یک برآورد الگوریتمی است؛ آمار واقعی بازدید یا وایرال‌شدن نیست.",
         "",
         "پوشش: اخبار ایران و جهان",
         "",
@@ -1066,6 +1194,8 @@ def write_github_summary(news_list):
         lines.append(description[:1000])
         lines.append("")
         lines.append(f"**تاریخ:** {date_text}")
+        lines.append(f"**امتیاز توجه احتمالی:** {news.get('trend_score', 0)}/100")
+        lines.append(f"**دلیل انتخاب:** {'، '.join(news.get('trend_reasons', []))}")
         lines.append("")
 
         if image_url.startswith(("https://", "http://")):
@@ -1223,6 +1353,7 @@ def search_news():
             final_news.append(news)
 
     duplicate_count = len(local_news) - len(final_news)
+    selected_news = rank_and_select_news(final_news)
 
     # گزارش متنی
     print("\n")
@@ -1244,7 +1375,8 @@ def search_news():
     print("خبرهای ایران و جهان در بازه زمانی:", len(local_news))
     print("خبرهای تکراری حذف‌شده:", duplicate_count)
     print("خبرهای دارای تصویر:", image_count)
-    print("خبرهای نهایی:", len(final_news))
+    print("خبرهای یکتا پس از حذف تکراری:", len(final_news))
+    print("خبرهای منتخب برای بررسی:", len(selected_news))
 
     # نمونه تبلیغات حذف‌شده، بدون نمایش نام منبع
     print("\nنمونه تبلیغات حذف‌شده:")
@@ -1261,13 +1393,15 @@ def search_news():
     print("خبرهای نهایی")
     print("=" * 50)
 
-    for index, news in enumerate(final_news, start=1):
+    for index, news in enumerate(selected_news, start=1):
 
         print("\n------------------------------")
         print("شماره:", index)
         print("عنوان:", news["title"])
         print("متن:", news["description"][:700])
         print("تاریخ:", news["date_text"])
+        print("امتیاز توجه احتمالی:", str(news.get("trend_score", 0)) + "/100")
+        print("دلیل انتخاب:", "، ".join(news.get("trend_reasons", [])))
 
         if news.get("image_url"):
             print("تصویر:", news["image_url"])
@@ -1275,13 +1409,13 @@ def search_news():
             print("تصویر: موجود نیست")
 
     # ایجاد گزارش تصویری در GitHub Actions
-    write_github_summary(final_news)
+    write_github_summary(selected_news)
 
     print("\nپایان گزارش")
-    print("نسخه 30 اجرا شد.")
+    print("نسخه 33 اجرا شد.")
     print("این فایل فقط خبرها را گردآوری و گزارش می‌کند؛ انتشار در فایل ناشر انجام می‌شود.")
 
-    return final_news
+    return selected_news
 
 
 # =====================================================
