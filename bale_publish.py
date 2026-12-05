@@ -196,8 +196,8 @@ def make_caption(news):
     title = title.replace("یادواره شهدای خانگی", "یادواره خانگی شهدا")
     # نام رسانه‌ای که گاهی به انتهای تیتر RSS اضافه می‌شود حذف شود.
     title = re.sub(
-        r"\\s*[-|–—]\\s*(Reuters|AP News|Associated Press|BBC News|CNN|The Guardian|Sky News|NPR|"
-        r"The New York Times|The Washington Post|France 24|Euronews|Deutsche Welle)\\s*$",
+        r"\s*[-|–—]\s*(Reuters|AP News|Associated Press|BBC News|CNN|The Guardian|Sky News|NPR|"
+        r"The New York Times|The Washington Post|France 24|Euronews|Deutsche Welle)\s*$",
         "",
         title,
         flags=re.I
@@ -206,14 +206,14 @@ def make_caption(news):
     description = trim_at_sentence(description, 650)
 
     promo = (
-        "\\n\\n🔔 برای دنبال‌کردن نبض خبر:"
-        "\\nhttps://ble.ir/nbzkhabar"
+        "\n\n🔔 برای دنبال‌کردن نبض خبر:"
+        "\nhttps://ble.ir/nbzkhabar"
     )
 
     def build_caption(body):
         result = f"📢 <b>{html.escape(title)}</b>"
         if body:
-            result += "\\n\\n" + html.escape(body)
+            result += "\n\n" + html.escape(body)
         return result + promo
 
     caption = build_caption(description)
