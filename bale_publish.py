@@ -136,24 +136,20 @@ def is_topic_already_sent(title, topics):
 
 def trim_at_sentence(description, limit=900):
     description = (description or "").strip()
-
     if len(description) <= limit:
         return description
-
+    if limit <= 0:
+        return ""
     endings = list(re.finditer(
         r"""[.!?؟۔](?:["»”')\]]*)?(?=\s|$)""",
         description
     ))
-
-    if not endings:
-        return description
-
     valid = [m.end() for m in endings if m.end() <= limit]
-
     if valid:
         return description[:valid[-1]].strip()
-
-    return description[:endings[0].end()].strip()
+    # اگر جمله‌ای در محدوده جا نشد، متن را در مرز کلمه و با سه‌نقطه می‌بندیم.
+    clipped = description[:max(1, limit - 1)].rsplit(" ", 1)[0].strip()
+    return (clipped or description[:max(1, limit - 1)].strip()) + "…"
 
 def make_complete_title(title, description):
     title = (title or "").strip()
@@ -199,17 +195,40 @@ def make_caption(news):
     title = make_complete_title(news.get("title", ""), description)
     title = title.replace("یادواره شهدای خانگی", "یادواره خانگی شهدا")
     # نام رسانه‌ای که گاهی به انتهای تیتر RSS اضافه می‌شود حذف شود.
-    title = re.sub(r"\s*[-|–—]\s*(Reuters|AP News|Associated Press|BBC News|CNN|The Guardian|Sky News|NPR)\s*$", "", title, flags=re.I)
-    description = trim_at_sentence(description, 650)
-    caption = f"📢 <b>{html.escape(title)}</b>"
-    if description:
-        caption += "\n\n" + html.escape(description)
-    caption += (
-        "\n\n🔔 برای دنبال‌کردن نبض خبر:"
-        "\nhttps://ble.ir/nbzkhabar"
+    title = re.sub(
+        r"\\s*[-|–—]\\s*(Reuters|AP News|Associated Press|BBC News|CNN|The Guardian|Sky News|NPR|"
+        r"The New York Times|The Washington Post|France 24|Euronews|Deutsche Welle)\\s*$",
+        "",
+        title,
+        flags=re.I
     )
-    return caption
+    title = trim_at_sentence(title, 180)
+    description = trim_at_sentence(description, 650)
 
+    promo = (
+        "\\n\\n🔔 برای دنبال‌کردن نبض خبر:"
+        "\\nhttps://ble.ir/nbzkhabar"
+    )
+
+    def build_caption(body):
+        result = f"📢 <b>{html.escape(title)}</b>"
+        if body:
+            result += "\\n\\n" + html.escape(body)
+        return result + promo
+
+    caption = build_caption(description)
+    # حاشیه امن برای محدودیت کپشن عکس در API بله؛ هر خبر فقط یک پیام می‌ماند.
+    while len(caption) > 950 and description:
+        new_limit = max(0, len(description) - max(30, len(caption) - 950))
+        description = trim_at_sentence(description, new_limit)
+        caption = build_caption(description)
+
+    if len(caption) > 950:
+        # در تیترهای غیرعادی بلند، تیتر را هم کوتاه می‌کنیم؛ لینک کانال حفظ می‌شود.
+        title = trim_at_sentence(title, max(40, len(title) - (len(caption) - 950)))
+        caption = build_caption(description)
+
+    return caption
 
 def send_news(news):
     caption = make_caption(news)
