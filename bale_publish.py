@@ -296,6 +296,7 @@ def main():
 
     # انتشار حداکثر سه خبر تازه در هر اجرا
     published_count = 0
+    dry_run_count = 0
     max_per_run = 3
 
     for news in news_list:
@@ -329,24 +330,25 @@ def main():
 
         if os.environ.get("PUBLISH_ENABLED", "false").lower() == "true":
             send_news(news)
+            state.append(news_id)
+            sent_ids.add(news_id)
+            save_state(state)
+
+            topic_history.append({
+                "title": news.get("title", ""),
+                "date_text": news.get("date_text", "")
+            })
+            save_topic_state(topic_history)
+            published_count += 1
         else:
-            print("حالت آزمایشی: این خبر ارسال نمی‌شود.")
+            print("حالت آزمایشی: این خبر ارسال نمی‌شود و در سابقه انتشار هم ثبت نخواهد شد.")
             print(make_caption(news))
-
-        state.append(news_id)
-        sent_ids.add(news_id)
-        save_state(state)
-
-        topic_history.append({
-            "title": news.get("title", ""),
-            "date_text": news.get("date_text", "")
-        })
-        save_topic_state(topic_history)
-
-        published_count += 1
+            dry_run_count += 1
 
     if published_count:
         print(f"انتشار {published_count} خبر جدید تمام شد.")
+    elif dry_run_count:
+        print(f"پیش‌نمایش {dry_run_count} خبر آماده شد؛ هیچ خبری ارسال یا به‌عنوان منتشرشده ثبت نشد.")
     else:
         print("خبر جدیدی برای انتشار وجود ندارد.")
 
