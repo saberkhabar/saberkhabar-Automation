@@ -2,6 +2,12 @@ name: Bale News Auto Publish
 
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: "انتشار واقعی در کانال (در حالت عادی خاموش بماند)"
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -29,6 +35,7 @@ jobs:
       - name: Run publisher
         env:
           BALE_TOKEN: ${{ secrets.BALE_TOKEN }}
+          PUBLISH_ENABLED: ${{ inputs.publish }}
         run: python bale_publish.py
 
       - name: Save sent news history
