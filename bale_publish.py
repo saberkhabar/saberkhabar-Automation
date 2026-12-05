@@ -175,14 +175,35 @@ def make_complete_title(title, description):
     return title or "خبر جدید"
 
 
+def translate_long_text(text):
+    text = (text or "").strip()
+    if not text:
+        return text
+    parts = []
+    while text:
+        piece = text[:3500]
+        if len(text) > 3500:
+            cut = max(piece.rfind("।"), piece.rfind("."), piece.rfind("\n"), piece.rfind(" "))
+            if cut > 1500:
+                piece = text[:cut + 1]
+        translated = translate_to_persian(piece)
+        if re.search(r"[A-Za-z]{3,}", translated):
+            return translated
+        parts.append(translated)
+        text = text[len(piece):].lstrip()
+    return "\n".join(parts)
+
+
 def make_caption(news):
     description = (news.get("description", "") or "").strip()
     title = make_complete_title(news.get("title", ""), description)
     title = title.replace("یادواره شهدای خانگی", "یادواره خانگی شهدا")
-
-    caption = f"📢 {title}"
+    # نام رسانه‌ای که گاهی به انتهای تیتر RSS اضافه می‌شود حذف شود.
+    title = re.sub(r"\s*[-|–—]\s*(Reuters|AP News|Associated Press|BBC News|CNN|The Guardian|Sky News|NPR)\s*$", "", title, flags=re.I)
+    description = trim_at_sentence(description, 650)
+    caption = f"📢 <b>{html.escape(title)}</b>"
     if description:
-        caption += "\n\n" + description
+        caption += "\n\n" + html.escape(description)
     caption += (
         "\n\n🔔 برای دنبال‌کردن نبض خبر:"
         "\nhttps://ble.ir/nbzkhabar"
@@ -190,66 +211,41 @@ def make_caption(news):
     return caption
 
 
-def split_message(text, limit=3800):
-    """Split long posts at paragraph or sentence boundaries."""
-    text = (text or "").strip()
-    chunks = []
-    while len(text) > limit:
-        cut = text.rfind("\n\n", 0, limit)
-        if cut < limit // 2:
-            cut = text.rfind("।", 0, limit)
-        if cut < limit // 2:
-            cut = text.rfind(".", 0, limit)
-        if cut < limit // 2:
-            cut = limit
-        else:
-            cut += 1
-        chunks.append(text[:cut].strip())
-        text = text[cut:].strip()
-    if text:
-        chunks.append(text)
-    return chunks
-
-
 def send_news(news):
     caption = make_caption(news)
     image_url = news.get("image_url", "")
-    title = make_complete_title(news.get("title", ""), news.get("description", ""))
 
+    # هر خبر فقط یک پست دارد: عکس همراه تیتر و خلاصه در کپشن.
     if image_url.startswith(("https://", "http://")):
         try:
-            img = requests.get(image_url, timeout=30)
+            img = requests.get(image_url, timeout=25)
             img.raise_for_status()
             content_type = img.headers.get("Content-Type", "").split(";")[0].lower()
-            if not content_type.startswith("image/"):
+            if not content_type.startswith("image/") or not img.content or len(img.content) > 8 * 1024 * 1024:
                 raise ValueError("فایل تصویر معتبر نیست.")
-            if not img.content or len(img.content) > 8 * 1024 * 1024:
-                raise ValueError("حجم یا محتوای تصویر معتبر نیست.")
-
-            photo_response = requests.post(
+            response = requests.post(
                 f"{BASE_URL}/sendPhoto",
-                data={"chat_id": CHANNEL, "caption": f"📢 {title[:900]}"},
+                data={"chat_id": CHANNEL, "caption": caption, "parse_mode": "HTML"},
                 files={"photo": ("news-image", img.content, content_type)},
                 timeout=60
             )
-            photo_result = photo_response.json()
-            if not photo_result.get("ok"):
-                raise RuntimeError(str(photo_result))
+            result = response.json()
+            if result.get("ok"):
+                print("خبر به‌صورت یک پست تصویری ارسال شد:", news.get("title", ""))
+                return
+            print("ارسال عکس ناموفق بود؛ ارسال متن جایگزین:", result)
         except Exception as error:
-            print("تصویر ارسال نشد:", error)
+            print("تصویر ارسال نشد؛ ارسال متن جایگزین:", error)
 
-    # متن کامل خبر جداگانه ارسال می‌شود تا محدودیت کپشن عکس باعث حذف اسامی و جزئیات نشود.
-    for part in split_message(caption):
-        response = requests.post(
-            f"{BASE_URL}/sendMessage",
-            json={"chat_id": CHANNEL, "text": part},
-            timeout=30
-        )
-        result = response.json()
-        if not result.get("ok"):
-            raise RuntimeError(f"خطا در ارسال متن به بله: {result}")
-
-    print("خبر و متن کامل ارسال شد:", news.get("title", ""))
+    response = requests.post(
+        f"{BASE_URL}/sendMessage",
+        json={"chat_id": CHANNEL, "text": caption, "parse_mode": "HTML"},
+        timeout=30
+    )
+    result = response.json()
+    if not result.get("ok"):
+        raise RuntimeError(f"خطا در ارسال خبر به بله: {result}")
+    print("خبر به‌صورت یک پست متنی ارسال شد:", news.get("title", ""))
 
 
 def main():
@@ -302,9 +298,15 @@ def main():
 
         # فقط خبرهایی که واقعاً قرار است منتشر شوند، از صفحه اصلی استخراج می‌شوند.
         extract_full_article(news)
-        if is_international_source(news.get("source", "")):
-            news["title"] = translate_to_persian(news.get("title", ""))
-            news["description"] = translate_to_persian(news.get("description", ""))
+        title_text = news.get("title", "") or ""
+        body_text = news.get("description", "") or ""
+        # ترجمه بر اساس زبان واقعی متن، نه فقط نام فید؛ برای جلوگیری از باقی‌ماندن انگلیسی.
+        if is_international_source(news.get("source", "")) or re.search(r"[A-Za-z]{3,}", title_text + " " + body_text):
+            news["title"] = translate_long_text(title_text)
+            news["description"] = translate_long_text(body_text)
+            if re.search(r"[A-Za-z]{3,}", news.get("title", "") + " " + news.get("description", "")):
+                print("خبر به دلیل باقی‌ماندن متن انگلیسی منتشر نشد:", title_text)
+                continue
 
         send_news(news)
 
