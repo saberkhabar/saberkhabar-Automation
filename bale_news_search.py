@@ -594,12 +594,12 @@ def is_international_source(name):
     markers = (
         "Associated Press", "The New York Times", "The Washington Post",
         "NPR", "NBC News", "ABC News", "CBS News", "CNN",
-        "BBC News", "The Guardian", "Sky News", "The Independent",
-        "Financial Times", "Deutsche Welle", "Der Spiegel",
+        "BBC News", "BBC فارسی", "The Guardian", "Sky News", "The Independent",
+        "Financial Times", "Deutsche Welle", "دویچه‌وله فارسی", "Der Spiegel",
         "France 24", "Euronews", "Politico Europe", "The Local",
         "خبر فوری آمریکا", "خبر فوری بریتانیا", "خبر فوری اروپا",
         "رویترز", "Reuters", "الجزیره", "Al Jazeera",
-        "خبرگزاری مهر", "آسوشیتدپرس",
+        "آسوشیتدپرس",
     )
     return any(marker in name for marker in markers)
 
