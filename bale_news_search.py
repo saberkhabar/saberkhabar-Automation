@@ -595,6 +595,8 @@ def is_international_source(name):
         "Financial Times", "Deutsche Welle", "Der Spiegel",
         "France 24", "Euronews", "Politico Europe", "The Local",
         "خبر فوری آمریکا", "خبر فوری بریتانیا", "خبر فوری اروپا",
+        "رویترز", "Reuters", "الجزیره", "Al Jazeera",
+        "خبرگزاری مهر", "آسوشیتدپرس",
     )
     return any(marker in name for marker in markers)
 
@@ -620,9 +622,8 @@ def fetch_rss(name, url):
 
             news = get_news_data(item)
             news["source"] = name
-            if is_international_source(name):
-                news["title"] = translate_to_persian(news.get("title", ""))
-                news["description"] = translate_to_persian(news.get("description", ""))
+            # ترجمه در مرحله انتشار و پس از استخراج متن مقاله انجام می‌شود؛
+            # ترجمه زودهنگام RSS باعث دوباره‌کاری و ناقص ماندن متن‌های بلند بود.
             news_list.append(news)
 
         register_source(name, len(news_list))
