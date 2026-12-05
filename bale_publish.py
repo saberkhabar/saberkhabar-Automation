@@ -327,7 +327,11 @@ def main():
                 print("خبر به دلیل باقی‌ماندن متن انگلیسی منتشر نشد:", title_text)
                 continue
 
-        send_news(news)
+        if os.environ.get("PUBLISH_ENABLED", "false").lower() == "true":
+            send_news(news)
+        else:
+            print("حالت آزمایشی: این خبر ارسال نمی‌شود.")
+            print(make_caption(news))
 
         state.append(news_id)
         sent_ids.add(news_id)
