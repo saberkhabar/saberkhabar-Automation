@@ -294,10 +294,10 @@ def main():
     sent_ids = set(state)
     topic_history = load_topic_state()
 
-    # انتشار حداکثر سه خبر تازه در هر اجرا
+    # پردازش حداکثر ۱۵ خبر منتخب؛ انتشار فقط با اجرای دستی فعال می‌شود.
     published_count = 0
     dry_run_count = 0
-    max_per_run = 3
+    max_per_run = 15
 
     for news in news_list:
         if published_count >= max_per_run:
