@@ -817,6 +817,36 @@ def extract_full_article(news):
 
     return news
 
+def _translate_with_lingva(text):
+    """سرویس عمومی جایگزین دوم؛ در صورت اختلال، سرویس بعدی امتحان می‌شود."""
+    remaining = (text or "").strip()
+    chunks = []
+    while remaining:
+        piece = remaining[:700]
+        if len(remaining) > 700:
+            cut = max(piece.rfind(". "), piece.rfind("! "), piece.rfind("? "),
+                      piece.rfind(" "), piece.rfind("\n"))
+            if cut > 250:
+                piece = remaining[:cut + 1]
+        try:
+            url = "https://lingva.ml/api/v1/en/fa/" + quote_plus(piece)
+            response = requests.get(url, headers=HEADERS, timeout=20)
+            response.raise_for_status()
+            payload = response.json()
+            translated = html.unescape(str(payload.get("translation", ""))).strip()
+            if not translated or not re.search(r"[\u0600-\u06FF]", translated):
+                print("Lingva خروجی فارسی معتبر نداد.")
+                return ""
+            chunks.append(translated)
+            remaining = remaining[len(piece):].lstrip()
+            if remaining:
+                time.sleep(0.8)
+        except (requests.RequestException, ValueError, TypeError) as error:
+            print("ترجمه با Lingva ناموفق بود:", type(error).__name__)
+            return ""
+    return "\n".join(chunks)
+
+
 def _translate_with_mymemory(text):
     """سرویس جایگزین رایگان؛ درخواست‌ها به قطعه‌های کوتاه تقسیم می‌شوند."""
     endpoint = "https://api.mymemory.translated.net/get"
@@ -924,7 +954,7 @@ def translate_to_persian(text):
 
     print("تلاش با سرویس جایگزین Lingva آغاز شد.")
     translated = _translate_with_lingva(text)
-    if translated and re.search(r"[\\u0600-\\u06FF]", translated):
+    if translated and re.search(r"[\u0600-\u06FF]", translated):
         return translated
 
     print("تلاش با سرویس جایگزین MyMemory آغاز شد.")
