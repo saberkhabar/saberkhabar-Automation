@@ -371,18 +371,17 @@ def main():
             body_text = translated_body
             print("ترجمه فارسی خبر خارجی انجام شد.")
 
-        # خبر کوتاه یا ناقص، حتی پس از ترجمه، وارد پیش‌نمایش و انتشار نمی‌شود.
+        # خلاصه کوتاه اما چندجمله‌ایِ خبر مهم می‌تواند در پیش‌نمایش بماند؛
+        # متن تک‌جمله‌ای یا بسیار کوتاه همچنان رد می‌شود.
         persian_chars = len(re.findall(r"[\u0600-\u06FF]", body_text))
-        # متن ناقص RSS نباید به‌جای گزارش کامل وارد پیش‌نمایش یا کانال شود.
-        # برای خبرهای خارجی حداقل طول بیشتر است تا تیتر/خلاصه یک‌جمله‌ای پذیرفته نشود.
-        minimum_body_length = 220
+        minimum_body_length = 160
         if is_international_source(news.get("feed_source") or news.get("source", "")):
-            minimum_body_length = 320
+            minimum_body_length = 180
         sentence_count = len(re.findall(r"[.!?؟۔]+", body_text))
         if (
             len(body_text.strip()) < minimum_body_length
             or persian_chars < 70
-            or (minimum_body_length > 180 and sentence_count < 2)
+            or sentence_count < 2
         ):
             print(
                 f"خبر به دلیل ناکافی‌بودن متن رد شد "
