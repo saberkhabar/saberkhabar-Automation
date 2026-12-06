@@ -946,6 +946,23 @@ def extract_full_article(news):
 
     return news
 
+# کنترل نرخ درخواست ترجمه و حافظه موقت برای جلوگیری از درخواست‌های تکراری
+TRANSLATION_CACHE = {}
+LAST_TRANSLATION_REQUEST = 0.0
+TRANSLATION_MIN_INTERVAL = 8.0
+
+
+def _translation_get(url, **kwargs):
+    """ارسال ترتیبی درخواست‌های ترجمه با فاصله ثابت برای کاهش خطای 429."""
+    global LAST_TRANSLATION_REQUEST
+    elapsed = time.monotonic() - LAST_TRANSLATION_REQUEST
+    if elapsed < TRANSLATION_MIN_INTERVAL:
+        time.sleep(TRANSLATION_MIN_INTERVAL - elapsed)
+    response = requests.get(url, **kwargs)
+    LAST_TRANSLATION_REQUEST = time.monotonic()
+    return response
+
+
 def _translate_with_lingva(text):
     """سرویس عمومی جایگزین دوم؛ در صورت اختلال، سرویس بعدی امتحان می‌شود."""
     remaining = (text or "").strip()
@@ -959,7 +976,7 @@ def _translate_with_lingva(text):
                 piece = remaining[:cut + 1]
         try:
             url = "https://lingva.ml/api/v1/en/fa/" + quote_plus(piece)
-            response = requests.get(url, headers=HEADERS, timeout=20)
+            response = _translation_get(url, headers=HEADERS, timeout=20)
             response.raise_for_status()
             payload = response.json()
             translated = html.unescape(str(payload.get("translation", ""))).strip()
@@ -991,7 +1008,7 @@ def _translate_with_mymemory(text):
                 piece = remaining[:cut + 1]
 
         try:
-            response = requests.get(
+            response = _translation_get(
                 endpoint,
                 params={"q": piece, "langpair": "en|fa"},
                 headers=HEADERS,
@@ -1029,6 +1046,11 @@ def translate_to_persian(text):
     if not text:
         return text
 
+    cache_key = normalize_text(text)
+    if cache_key in TRANSLATION_CACHE:
+        print("ترجمه از حافظه موقت خوانده شد.")
+        return TRANSLATION_CACHE[cache_key]
+
     endpoint = "https://translate.googleapis.com/translate_a/single"
     params = {
         "client": "gtx",
@@ -1040,7 +1062,7 @@ def translate_to_persian(text):
 
     for attempt in range(3):
         try:
-            response = requests.get(
+            response = _translation_get(
                 endpoint,
                 params=params,
                 headers=HEADERS,
@@ -1051,9 +1073,9 @@ def translate_to_persian(text):
                 if attempt < 2:
                     retry_after = response.headers.get("Retry-After", "")
                     try:
-                        delay = min(10, max(2, float(retry_after)))
+                        delay = min(45, max(15, float(retry_after)))
                     except (TypeError, ValueError):
-                        delay = 2 ** (attempt + 1)
+                        delay = min(45, 15 * (2 ** attempt))
                     print(
                         f"محدودیت موقت ترجمه ({response.status_code})؛ "
                         f"تلاش مجدد پس از {delay} ثانیه."
@@ -1067,12 +1089,13 @@ def translate_to_persian(text):
                 part[0] for part in data[0] if part and part[0]
             ).strip()
             if translated and re.search(r"[\u0600-\u06FF]", translated):
+                TRANSLATION_CACHE[cache_key] = translated
                 return translated
             break
 
         except requests.RequestException as error:
             if attempt < 2:
-                delay = 2 ** (attempt + 1)
+                delay = min(45, 15 * (2 ** attempt))
                 print(f"اختلال ترجمه؛ تلاش مجدد پس از {delay} ثانیه.")
                 time.sleep(delay)
                 continue
@@ -1087,7 +1110,10 @@ def translate_to_persian(text):
         return translated
 
     print("تلاش با سرویس جایگزین MyMemory آغاز شد.")
-    return _translate_with_mymemory(text)
+    translated = _translate_with_mymemory(text)
+    if translated and re.search(r"[\u0600-\u06FF]", translated):
+        TRANSLATION_CACHE[cache_key] = translated
+    return translated
 
 
 def is_international_source(name):
