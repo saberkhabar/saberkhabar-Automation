@@ -591,9 +591,9 @@ def extract_full_article(news):
             )):
                 continue
             for pattern in (
-                r'"articleBody"\\s*:\\s*"((?:\\\\.|[^"\\\\]){220,})"',
-                r'"bodyText"\\s*:\\s*"((?:\\\\.|[^"\\\\]){220,})"',
-                r'"storyText"\\s*:\\s*"((?:\\\\.|[^"\\\\]){220,})"',
+                r'"articleBody"\s*:\s*"((?:\\.|[^"\\]){220,})"',
+                r'"bodyText"\s*:\s*"((?:\\.|[^"\\]){220,})"',
+                r'"storyText"\s*:\s*"((?:\\.|[^"\\]){220,})"',
             ):
                 for match in re.finditer(pattern, raw_script):
                     try:
