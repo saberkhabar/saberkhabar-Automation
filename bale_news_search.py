@@ -23,7 +23,7 @@ VERSION = 48
 DAYS_BACK = 2
 MAX_ITEMS_PER_RSS = 6
 MAX_ITEMS_PER_BING = 5
-MAX_FINAL_NEWS = 15
+MAX_FINAL_NEWS = 30
 HEADERS = {"User-Agent": "Mozilla/5.0"}
 
 def google_news_rss(query, region="US", language="en"):
@@ -595,6 +595,30 @@ def extract_full_article(news):
         soup = BeautifulSoup(response.content, "html.parser")
         page_url = response.url or url
 
+        # استخراج‌گر تخصصی مقاله به‌عنوان مسیر مکمل برای سایت‌هایی که ساختار HTML متفاوت دارند.
+        # در صورت در دسترس نبودن کتابخانه، استخراج‌گرهای داخلی پایین‌تر همچنان کار می‌کنند.
+        try:
+            import trafilatura
+            extracted = trafilatura.extract(
+                response.text,
+                url=page_url,
+                include_comments=False,
+                include_tables=False,
+                favor_precision=True,
+                deduplicate=True,
+            )
+            if extracted:
+                add_text = clean_article_body(extracted)
+                if len(add_text) >= 220:
+                    candidates_from_trafilatura = add_text
+                else:
+                    candidates_from_trafilatura = ""
+            else:
+                candidates_from_trafilatura = ""
+        except Exception as extraction_error:
+            candidates_from_trafilatura = ""
+            print("استخراج‌گر مکمل مقاله در دسترس نبود:", type(extraction_error).__name__)
+
         # در صورت نبود تصویر RSS، چند متادیتای استاندارد را بررسی کن.
         if not is_usable_image_url(news.get("image_url", "")):
             news["image_url"] = ""
@@ -612,6 +636,8 @@ def extract_full_article(news):
                     break
 
         candidates = []
+        if candidates_from_trafilatura:
+            candidates.append(candidates_from_trafilatura)
 
         def add_candidate(value, minimum=220):
             value = html.unescape(str(value or ""))
