@@ -1107,6 +1107,7 @@ def translate_to_persian(text):
     print("تلاش با سرویس جایگزین Lingva آغاز شد.")
     translated = _translate_with_lingva(text)
     if translated and re.search(r"[\u0600-\u06FF]", translated):
+        TRANSLATION_CACHE[cache_key] = translated
         return translated
 
     print("تلاش با سرویس جایگزین MyMemory آغاز شد.")
