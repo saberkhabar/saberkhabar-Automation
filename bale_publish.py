@@ -215,16 +215,12 @@ def make_caption(news):
     title = trim_at_sentence(title, 180)
     description = trim_at_sentence(description, 650)
 
-    promo = (
-        "\n\n🔔 برای دنبال‌کردن نبض خبر:"
-        "\nhttps://ble.ir/nbzkhabar"
-    )
-
+    # لینک کانال زیر هر خبر درج نمی‌شود تا متن خبر تمیز و مستقل بماند.
     def build_caption(body):
         result = f"📢 <b>{html.escape(title)}</b>"
         if body:
-            result += "\n\n" + html.escape(body)
-        return result + promo
+            result += "\\n\\n" + html.escape(body)
+        return result
 
     caption = build_caption(description)
     # حاشیه امن برای محدودیت کپشن عکس در API بله؛ هر خبر فقط یک پیام می‌ماند.
