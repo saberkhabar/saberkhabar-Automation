@@ -2,6 +2,7 @@ import re
 import os
 import json
 import hashlib
+import time
 import html
 import requests
 from difflib import SequenceMatcher
@@ -194,6 +195,7 @@ def translate_long_text(text):
     if not text:
         return text
     parts = []
+    first_part = True
     while text:
         # قطعه‌های کوتاه‌تر برای جلوگیری از خطای 400 در درخواست ترجمه
         piece = text[:1000]
@@ -202,7 +204,13 @@ def translate_long_text(text):
                       piece.rfind("?"), piece.rfind("\n"), piece.rfind(" "))
             if cut > 400:
                 piece = text[:cut + 1]
+
+        # فاصله کوتاه بین درخواست‌ها احتمال محدودیت تعداد درخواست را کاهش می‌دهد.
+        if not first_part:
+            time.sleep(1.5)
         translated = translate_to_persian(piece)
+        first_part = False
+
         if needs_translation(translated):
             return translated
         parts.append(translated)
