@@ -19,7 +19,7 @@ from urllib.parse import urlparse, parse_qs, urljoin, quote_plus
 # انتشار خودکار غیرفعال است.
 # =====================================================
 
-VERSION = 48
+VERSION = 49
 DAYS_BACK = 2
 MAX_ITEMS_PER_RSS = 6
 MAX_ITEMS_PER_BING = 5
