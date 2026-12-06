@@ -1144,15 +1144,43 @@ def classify_news_region(news):
     return "نامشخص"
 
 
+LAST_GOOGLE_NEWS_REQUEST = 0.0
+
+
 def fetch_rss(name, url):
 
     try:
+        is_google_news = (urlparse(url).netloc or "").lower() == "news.google.com"
+
+        # درخواست‌های Google News پشت سر هم ارسال نشوند تا احتمال محدودیت 429 کمتر شود.
+        if is_google_news:
+            global LAST_GOOGLE_NEWS_REQUEST
+            elapsed = time.monotonic() - LAST_GOOGLE_NEWS_REQUEST
+            if elapsed < 3.0:
+                time.sleep(3.0 - elapsed)
+            LAST_GOOGLE_NEWS_REQUEST = time.monotonic()
 
         response = requests.get(
             url,
             headers=HEADERS,
             timeout=20
         )
+
+        if response.status_code == 429 and is_google_news:
+            # یک فرصت بازیابی با مکث؛ از تکرارهای متعدد و فشار بیشتر به سرویس جلوگیری می‌شود.
+            retry_after = response.headers.get("Retry-After", "")
+            try:
+                wait_seconds = min(max(int(retry_after), 15), 45)
+            except (TypeError, ValueError):
+                wait_seconds = 20
+            print(f"محدودیت موقت Google News برای [{name}]؛ تلاش دوباره پس از {wait_seconds} ثانیه.")
+            time.sleep(wait_seconds)
+            LAST_GOOGLE_NEWS_REQUEST = time.monotonic()
+            response = requests.get(
+                url,
+                headers=HEADERS,
+                timeout=20
+            )
 
         response.raise_for_status()
 
