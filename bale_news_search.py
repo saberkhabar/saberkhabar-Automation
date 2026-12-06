@@ -15,11 +15,11 @@ from urllib.parse import urlparse, parse_qs, urljoin, quote_plus
 
 
 # =====================================================
-# نسخه 28 - اخبار شهرستان شفت همراه تصویر
+# نسخه 38 - تشخیص اولویت فید و گزارش عیب‌یابی انتخاب
 # انتشار خودکار غیرفعال است.
 # =====================================================
 
-VERSION = 37
+VERSION = 38
 DAYS_BACK = 2
 MAX_ITEMS_PER_RSS = 6
 MAX_ITEMS_PER_BING = 5
@@ -640,8 +640,9 @@ def is_international_source(name):
 
 
 def classify_news_region(news):
-    # نام ناشر واقعی در RSS بر نام فید جست‌وجو اولویت دارد.
-    sources = [news.get("source", ""), news.get("feed_source", "")]
+    # برای فیدهای Google News، نام فید مشخص می‌کند این خبر از کدام گروه منابع آمده است.
+    # سپس نام ناشر واقعی بررسی می‌شود تا برچسب ناشر ناشناخته باعث خطای دسته‌بندی نشود.
+    sources = [news.get("feed_source", ""), news.get("source", "")]
     iranian_markers = (
         "ایسنا", "ایرنا", "خبرگزاری مهر", "مهر نیوز", "فارس",
         "تسنیم", "دانشجو", "صداوسیما", "باشگاه خبرنگاران",
@@ -671,7 +672,9 @@ def classify_news_region(news):
     has_world = any(normalize_text(marker) in text for marker in world_markers)
     if has_world and not has_iran:
         return "جهان"
-    return "ایران"
+    if has_iran:
+        return "ایران"
+    return "نامشخص"
 
 
 def fetch_rss(name, url):
@@ -1255,6 +1258,18 @@ def rank_and_select_news(news_list):
 
     minimum_score = 45
     eligible = [item for item in ranked if item.get("trend_score", 0) >= minimum_score]
+
+    # عیب‌یابی: مشخص شود خبرهای خارجی در کدام مرحله از انتخاب حذف می‌شوند.
+    for region in ("ایران", "جهان", "نامشخص"):
+        region_items = [item for item in ranked if item.get("trend_region") == region]
+        region_eligible = [item for item in region_items if item.get("trend_score", 0) >= minimum_score]
+        best_scores = [item.get("trend_score", 0) for item in region_items[:5]]
+        print(
+            f"بررسی انتخاب [{region}]: کل={len(region_items)}، "
+            f"امتیازدارِ واجدشرایط={len(region_eligible)}، "
+            f"بالاترین امتیازها={best_scores}"
+        )
+
     selected = []
 
     def add_region(region, limit):
