@@ -219,7 +219,7 @@ def make_caption(news):
     def build_caption(body):
         result = f"📢 <b>{html.escape(title)}</b>"
         if body:
-            result += "\\n\\n" + html.escape(body)
+            result += "\n\n" + html.escape(body)
         return result
 
     caption = build_caption(description)
