@@ -577,6 +577,65 @@ def clean_article_body(text):
     return "\n\n".join(lines).strip()
 
 
+def find_alternate_article(news, failed_host):
+    """Find a same-story report from another publisher when the original blocks extraction."""
+    title = (news.get("title") or "").strip()
+    if len(title) < 18:
+        return None
+
+    query = quote_plus('"' + title[:180] + '"')
+    rss_url = (
+        "https://news.google.com/rss/search?q=" + query
+        + "&hl=en-US&gl=US&ceid=US:en"
+    )
+    try:
+        response = HTTP_SESSION.get(
+            rss_url, headers=HEADERS, timeout=(8, 15)
+        )
+        response.raise_for_status()
+        root = ET.fromstring(response.content)
+        candidates = []
+        original_date = news.get("date")
+
+        for item in get_news_items(root)[:8]:
+            candidate = get_news_data(item)
+            candidate_url = candidate.get("link", "")
+            candidate_host = (urlparse(candidate_url).netloc or "").lower()
+            if not candidate_url.startswith(("http://", "https://")):
+                continue
+            if not candidate_host or failed_host.lower() in candidate_host:
+                continue
+            if "news.google.com" in candidate_host:
+                continue
+            candidate_title = candidate.get("title", "")
+            similarity = SequenceMatcher(
+                None,
+                normalize_text(title),
+                normalize_text(candidate_title)
+            ).ratio()
+            if similarity < 0.52:
+                continue
+            candidate_date = candidate.get("date")
+            if original_date and candidate_date:
+                if abs((candidate_date - original_date).total_seconds()) > 72 * 3600:
+                    continue
+            if len(candidate.get("description", "")) < 60:
+                continue
+            candidates.append((similarity, candidate))
+        if not candidates:
+            return None
+        candidates.sort(key=lambda pair: pair[0], reverse=True)
+        score, best = candidates[0]
+        print(
+            f"منبع جایگزین هم‌موضوع پیدا شد؛ تطابق تیتر={score:.2f} "
+            f"از {urlparse(best['link']).netloc}."
+        )
+        return best
+    except Exception as error:
+        print("جست‌وجوی منبع جایگزین ناموفق بود:", type(error).__name__)
+        return None
+
+
 def extract_full_article(news):
     """Extract article text from publisher metadata, structured data and article containers."""
     url = (news.get("link") or "").strip()
@@ -868,6 +927,17 @@ def extract_full_article(news):
         status = error.response.status_code if error.response is not None else "نامشخص"
         host = urlparse(url).netloc or "ناشناخته"
         print(f"دریافت صفحه خبر ممکن نشد: HTTP {status} از {host}؛ متن RSS حفظ شد.")
+        if status in (403, 404, 429) and not news.get("_alternate_attempted"):
+            alternate = find_alternate_article(news, host)
+            if alternate:
+                original_title = news.get("title", "")
+                news["link"] = alternate["link"]
+                news["source"] = alternate.get("source") or host
+                news["_alternate_attempted"] = True
+                # تیتر اصلی حفظ می‌شود؛ متن فقط از گزارش جایگزینِ هم‌موضوع استخراج می‌شود.
+                extract_full_article(news)
+                if not news.get("full_text_extracted"):
+                    news["title"] = original_title
     except requests.RequestException as error:
         host = urlparse(url).netloc or "ناشناخته"
         print(f"خطای شبکه هنگام دریافت خبر از {host}: {type(error).__name__}؛ متن RSS حفظ شد.")
