@@ -81,6 +81,16 @@ def normalize_topic(title):
         "غیرحضوری": "تعطیلی_آموزشی",
         "تعطیل": "تعطیلی_آموزشی",
         "تعطیلی": "تعطیلی_آموزشی",
+        "gaza": "غزه",
+        "hamas": "حماس",
+        "israel": "اسرائیل",
+        "israeli": "اسرائیل",
+        "ukraine": "اوکراین",
+        "russia": "روسیه",
+        "killed": "کشته",
+        "kill": "کشته",
+        "strike": "حمله",
+        "strikes": "حمله",
     }
     return {
         synonyms.get(word, word)
@@ -364,6 +374,11 @@ def main():
         else:
             print("حالت آزمایشی: این خبر ارسال نمی‌شود و در سابقه انتشار هم ثبت نخواهد شد.")
             print(make_caption(news))
+            # جلوگیری از نمایش چندباره یک رویداد از رسانه‌های مختلف در همین اجرای آزمایشی
+            topic_history.append({
+                "title": news.get("title", ""),
+                "date_text": news.get("date_text", "")
+            })
             dry_run_count += 1
 
     if published_count:
