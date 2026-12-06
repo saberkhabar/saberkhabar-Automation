@@ -501,43 +501,43 @@ def get_news_data(item):
 
 
 def clean_article_body(text):
-    """Remove common webpage furniture and metadata while preserving article paragraphs."""
+    """Remove webpage furniture and duplicated metadata while preserving article paragraphs."""
     text = html.unescape(str(text or ""))
-    text = re.sub(r"https?://\S+", " ", text)
+    text = re.sub(r"https?://\\S+", " ", text)
     lines = []
     patterns = (
-        r"^\s*(کد|شناسه)\s*(خبر|مطلب|گزارش)\s*[:：#-]?.*$",
-        r"^\s*(تعداد\s*)?بازدید(ها)?\s*[:：#-]?.*$",
-        r"^\s*(منبع|خبرنگار|گزارشگر|دسته.?بندی|گروه خبری)\s*[:：#-].*$",
-        r"^\s*(کپی\s*لینک|اشتراک.?گذاری|گزارش\s*خطا|چاپ)\s*$",
-        r"^\s*(اخبار\s*مرتبط|مطالب\s*مرتبط|بیشتر\s*بخوانید)\s*$",
-        r"^\s*(تبلیغات|آگهی|پیشنهاد\s*سردبیر)\s*$",
+        r"^\\s*(کد|شناسه)\\s*(خبر|مطلب|گزارش)\\s*[:：#-]?.*$",
+        r"^\\s*(تعداد\\s*)?بازدید(ها)?\\s*[:：#-]?.*$",
+        r"^\\s*(منبع|خبرنگار|گزارشگر|دسته.?بندی|گروه خبری)\\s*[:：#-].*$",
+        r"^\\s*(کپی\\s*لینک|اشتراک.?گذاری|گزارش\\s*خطا|چاپ|ارسال به دیگران)\\s*$",
+        r"^\\s*(اخبار\\s*مرتبط|مطالب\\s*مرتبط|بیشتر\\s*بخوانید|پیشنهاد سردبیر)\\s*$",
+        r"^\\s*(تبلیغات|آگهی|خبرهای مرتبط)\\s*$",
+        r"^\\s*(صفحه اصلی|خانه|اخبار|سیاسی|اقتصادی|ورزشی|استانها|چندرسانه ای)\\s*$",
+        r"^\\s*\\d{1,2}\\s+(فروردین|اردیبهشت|خرداد|تیر|مرداد|شهریور|مهر|آبان|آذر|دی|بهمن|اسفند)\\s+\\d{4}.*$",
     )
-    for raw in re.split(r"[\r\n]+", text):
-        line = re.sub(r"\s+", " ", raw).strip(" \t|•")
+    for raw in re.split(r"[\\r\\n]+", text):
+        line = re.sub(r"\\s+", " ", raw).strip(" \\t|•")
         if not line or len(line) < 3:
             continue
         if any(re.match(p, line, flags=re.IGNORECASE) for p in patterns):
             continue
-        if re.fullmatch(r"[\d\s|:/._-]{1,30}", line):
+        if re.fullmatch(r"[\\d\\s|:/._-]{1,30}", line):
             continue
-        if line.lower() in {"home", "menu", "search", "login", "register", "share"}:
+        if line.lower() in {"home", "menu", "search", "login", "register", "share", "subscribe"}:
+            continue
+        if line in lines[-3:]:
             continue
         lines.append(line)
-    compact = []
-    for line in lines:
-        if not compact or line != compact[-1]:
-            compact.append(line)
-    return "\n\n".join(compact).strip()
+    return "\\n\\n".join(lines).strip()
 
 
 def extract_full_article(news):
-    """Extract public article text; never bypass logins, paywalls, or access controls."""
+    """Extract public article text from structured data and publisher article containers."""
     url = (news.get("link") or "").strip()
     if not url.startswith(("http://", "https://")):
         return news
     try:
-        response = requests.get(url, headers=HEADERS, timeout=18)
+        response = requests.get(url, headers=HEADERS, timeout=25, allow_redirects=True)
         response.raise_for_status()
         if len(response.content) > 5_000_000:
             return news
@@ -561,38 +561,58 @@ def extract_full_article(news):
             except (ValueError, TypeError):
                 pass
 
-        for selector in (
-            "article", "[itemprop='articleBody']", ".article-body",
-            ".article__body", ".story-body", ".story-content",
-            ".post-content", ".entry-content", "main"
-        ):
-            node = soup.select_one(selector)
-            if not node:
-                continue
-            for unwanted in node.select(
-                "script, style, nav, aside, footer, form, "
-                ".related, .comments, .social, .share, .advertisement, .ad"
-            ):
-                unwanted.decompose()
-            body = "\n\n".join(
-                line.strip() for line in node.stripped_strings if line.strip()
-            )
-            if len(body) > 250:
-                candidates.append(body)
+        selectors = (
+            "[itemprop='articleBody']", "article",
+            "[data-testid='article-body']", "[data-component='text-block']",
+            ".article-body", ".article__body", ".article-content",
+            ".story-body", ".story-content", ".article__content",
+            ".post-content", ".entry-content", ".content__article-body",
+            ".RichTextArticleBody", ".caas-body", "main"
+        )
+        for selector in selectors:
+            for node in soup.select(selector)[:3]:
+                for unwanted in node.select(
+                    "script, style, nav, aside, footer, form, "
+                    ".related, .comments, .social, .share, .advertisement, .ad, "
+                    "[aria-hidden='true'], [class*='promo'], [class*='newsletter']"
+                ):
+                    unwanted.decompose()
+                paragraphs = [
+                    p.get_text(" ", strip=True)
+                    for p in node.select("p")
+                    if len(p.get_text(" ", strip=True)) > 35
+                ]
+                body = "\\n\\n".join(paragraphs)
+                if len(body) < 250:
+                    body = "\\n\\n".join(
+                        line.strip() for line in node.stripped_strings if len(line.strip()) > 35
+                    )
+                if len(body) > 250:
+                    candidates.append(body)
 
         if candidates:
-            cleaned_candidates = [clean_article_body(candidate) for candidate in candidates]
-            cleaned_candidates = [candidate for candidate in cleaned_candidates if len(candidate) >= 180]
+            cleaned_candidates = [
+                clean_article_body(candidate) for candidate in candidates
+            ]
+            cleaned_candidates = [
+                candidate for candidate in cleaned_candidates if len(candidate) >= 180
+            ]
             if cleaned_candidates:
                 full_text = max(cleaned_candidates, key=len).strip()
-                if len(full_text) > max(250, len(news.get("description", "")) * 1.25):
+                current = (news.get("description") or "").strip()
+                if len(full_text) > max(160, len(current) * 1.15):
                     news["description"] = full_text
                     news["full_text_extracted"] = True
-                    print("متن کامل خبر پس از پاک‌سازی استخراج شد.")
+                    print(f"متن خبر استخراج شد: {len(full_text)} نویسه.")
+                else:
+                    print("متن صفحه از توضیح RSS کامل‌تر نبود؛ متن قبلی حفظ شد.")
+            else:
+                print("متن قابل‌اتکای مقاله در صفحه پیدا نشد.")
+        else:
+            print("ساختار متن مقاله در صفحه شناسایی نشد.")
     except Exception as error:
         print("استخراج متن کامل ممکن نشد:", type(error).__name__)
     return news
-
 
 def translate_to_persian(text):
     """ترجمه متن انگلیسی به فارسی؛ در صورت خطا، متن اصلی را برمی‌گرداند."""
