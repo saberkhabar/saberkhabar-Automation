@@ -15,11 +15,11 @@ from urllib.parse import urlparse, parse_qs, urljoin, quote_plus
 
 
 # =====================================================
-# نسخه 44 - تقویت استخراج متن خارجی و پالایش خبرهای کم‌اهمیت
+# نسخه 45 - تقویت فیدهای مستقیم و تنوع خبرهای ایران
 # انتشار خودکار غیرفعال است.
 # =====================================================
 
-VERSION = 44
+VERSION = 45
 DAYS_BACK = 2
 MAX_ITEMS_PER_RSS = 6
 MAX_ITEMS_PER_BING = 5
@@ -57,6 +57,13 @@ RSS_SOURCES = {
     "رویترز (جست‌وجوی خبری)": "https://news.google.com/rss/search?q=site%3Areuters.com%2Fworld&hl=fa&gl=IR&ceid=IR%3Afa",
     "آسوشیتدپرس (جست‌وجوی خبری)": "https://news.google.com/rss/search?q=site%3Aapnews.com&hl=fa&gl=IR&ceid=IR%3Afa",
     "الجزیره (جست‌وجوی خبری)": "https://news.google.com/rss/search?q=site%3Aaljazeera.com&hl=fa&gl=IR&ceid=IR%3Afa",
+    # فیدهای مستقیم با توضیحات RSS معمولاً کامل‌تر از نتایج Google News هستند.
+    "BBC News - فید مستقیم": "https://feeds.bbci.co.uk/news/world/rss.xml",
+    "The Guardian - فید مستقیم": "https://www.theguardian.com/world/rss",
+    "NPR - فید مستقیم": "https://feeds.npr.org/1001/rss.xml",
+    "France 24 - فید مستقیم": "https://www.france24.com/en/rss",
+    "Deutsche Welle - فید مستقیم": "https://rss.dw.com/rdf/rss-en-all",
+    "Al Jazeera - فید مستقیم": "https://www.aljazeera.com/xml/rss/all.xml",
     # رسانه‌های معتبر آمریکا
     "Associated Press - آمریکا": google_news_rss("site:apnews.com", "US"),
     "The New York Times - آمریکا": google_news_rss("site:nytimes.com", "US"),
@@ -1389,7 +1396,7 @@ def rank_and_select_news(news_list):
 
     # حدنصاب ایران ثابت می‌ماند؛ برای خبرهای جهان، به‌دلیل کوتاه‌بودن معمول توضیحات RSS،
     # حدنصاب کمی پایین‌تر است اما با کلیدواژه‌های مشخص خبری کنترل می‌شود.
-    minimum_score_iran = 50
+    minimum_score_iran = 44
     minimum_score_world = 42
 
     def required_score(item):
@@ -1688,7 +1695,7 @@ def search_news():
     print("خبرهای تکراری حذف‌شده:", duplicate_count)
     print("خبرهای دارای تصویر:", image_count)
     print("خبرهای یکتا پس از حذف تکراری:", len(final_news))
-    print("خبرهای منتخب با امتیاز حداقل ۴۵:", len(selected_news))
+    print("خبرهای منتخب با امتیاز حداقل منطقه‌ای:", len(selected_news))
     print("تعداد منتخب ایران:", sum(1 for n in selected_news if n.get("trend_region") == "ایران"))
     print("تعداد منتخب جهان:", sum(1 for n in selected_news if n.get("trend_region") == "جهان"))
     print("منابع RSS ناموفق:", sum(1 for n in RSS_SOURCES if source_counts.get(n, 0) == 0))
