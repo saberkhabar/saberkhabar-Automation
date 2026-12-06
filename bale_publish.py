@@ -171,19 +171,29 @@ def make_complete_title(title, description):
     return title or "خبر جدید"
 
 
+def needs_translation(text):
+    text = text or ""
+    latin_count = len(re.findall(r"[A-Za-z]", text))
+    persian_count = len(re.findall(r"[\u0600-\u06FF]", text))
+    # وجود نام‌ها یا اصطلاحات انگلیسی در متن فارسی به‌تنهایی دلیل ترجمه نیست.
+    return latin_count >= 20 and latin_count > persian_count
+
+
 def translate_long_text(text):
     text = (text or "").strip()
     if not text:
         return text
     parts = []
     while text:
-        piece = text[:3500]
-        if len(text) > 3500:
-            cut = max(piece.rfind("।"), piece.rfind("."), piece.rfind("\n"), piece.rfind(" "))
-            if cut > 1500:
+        # قطعه‌های کوتاه‌تر برای جلوگیری از خطای 400 در درخواست ترجمه
+        piece = text[:1000]
+        if len(text) > 1000:
+            cut = max(piece.rfind("۔"), piece.rfind("."), piece.rfind("!"),
+                      piece.rfind("?"), piece.rfind("\n"), piece.rfind(" "))
+            if cut > 400:
                 piece = text[:cut + 1]
         translated = translate_to_persian(piece)
-        if re.search(r"[A-Za-z]{3,}", translated):
+        if needs_translation(translated):
             return translated
         parts.append(translated)
         text = text[len(piece):].lstrip()
@@ -321,10 +331,10 @@ def main():
         title_text = news.get("title", "") or ""
         body_text = news.get("description", "") or ""
         # ترجمه بر اساس زبان واقعی متن، نه فقط نام فید؛ برای جلوگیری از باقی‌ماندن انگلیسی.
-        if is_international_source(news.get("source", "")) or re.search(r"[A-Za-z]{3,}", title_text + " " + body_text):
+        if needs_translation(title_text + " " + body_text):
             news["title"] = translate_long_text(title_text)
             news["description"] = translate_long_text(body_text)
-            if re.search(r"[A-Za-z]{3,}", news.get("title", "") + " " + news.get("description", "")):
+            if needs_translation(news.get("title", "") + " " + news.get("description", "")):
                 print("خبر به دلیل باقی‌ماندن متن انگلیسی منتشر نشد:", title_text)
                 continue
 
