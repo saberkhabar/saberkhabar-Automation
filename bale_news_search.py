@@ -564,14 +564,28 @@ def clean_article_body(text):
 
 
 def extract_full_article(news):
-    """Extract substantial article text from JSON-LD, AMP, and publisher article containers."""
+    """Extract article text from publisher metadata, structured data and article containers."""
     url = (news.get("link") or "").strip()
     if not url.startswith(("http://", "https://")):
         return news
 
+    browser_headers = {
+        **HEADERS,
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) "
+            "Chrome/131.0.0.0 Safari/537.36"
+        ),
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,"
+                  "image/avif,image/webp,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9,fa;q=0.7",
+        "Cache-Control": "no-cache",
+    }
+
     try:
         response = requests.get(
-            url, headers=HEADERS, timeout=25, allow_redirects=True
+            url, headers=browser_headers, timeout=25,
+            allow_redirects=True
         )
         response.raise_for_status()
         if len(response.content) > 5_000_000:
@@ -580,51 +594,53 @@ def extract_full_article(news):
 
         soup = BeautifulSoup(response.content, "html.parser")
         page_url = response.url or url
-        # اگر RSS تصویر نداشت، تصویر اصلی صفحه خبر را از متادیتا بردار.
-        if not news.get("image_url") or not is_usable_image_url(news.get("image_url")):
+
+        # در صورت نبود تصویر RSS، چند متادیتای استاندارد را بررسی کن.
+        if not is_usable_image_url(news.get("image_url", "")):
             news["image_url"] = ""
-            for image_meta in soup.find_all("meta"):
-                property_name = (image_meta.get("property") or "").lower()
-                meta_name = (image_meta.get("name") or "").lower()
-                if property_name == "og:image" or meta_name in ("twitter:image", "twitter:image:src"):
-                    raw_image = (image_meta.get("content") or "").strip()
-                    candidate_image = urljoin(page_url, raw_image)
-                    if is_usable_image_url(candidate_image):
-                        news["image_url"] = candidate_image
-                        break
+            for selector in (
+                'meta[property="og:image"]',
+                'meta[name="twitter:image"]',
+                'meta[name="twitter:image:src"]',
+                'meta[property="og:image:secure_url"]',
+            ):
+                meta = soup.select_one(selector)
+                raw_image = (meta.get("content") or "").strip() if meta else ""
+                candidate_image = urljoin(page_url, raw_image)
+                if is_usable_image_url(candidate_image):
+                    news["image_url"] = candidate_image
+                    break
+
         candidates = []
 
-        def split_article_text(value):
-            value = re.sub(r"\s+", " ", str(value or "")).strip()
-            if len(value) < 220:
-                return ""
-            sentences = re.split(r"(?<=[.!?])\s+(?=[A-Z0-9“\"'])", value)
-            if len(sentences) >= 2:
-                paragraphs = [
-                    " ".join(sentences[i:i + 2]).strip()
-                    for i in range(0, len(sentences), 2)
-                ]
-                return "\n\n".join(p for p in paragraphs if len(p) >= 45)
-            return value
+        def add_candidate(value, minimum=220):
+            value = html.unescape(str(value or ""))
+            value = re.sub(r"<[^>]+>", " ", value)
+            value = re.sub(r"\s+", " ", value).strip()
+            if len(value) >= minimum:
+                cleaned_value = clean_article_body(value)
+                if len(cleaned_value) >= minimum:
+                    candidates.append(cleaned_value)
 
         def collect_bodies(value):
             if isinstance(value, dict):
                 body = value.get("articleBody")
-                if isinstance(body, str) and len(body.strip()) >= 220:
-                    candidates.append(split_article_text(body))
+                if isinstance(body, str):
+                    add_candidate(body)
                 for child in value.values():
                     collect_bodies(child)
             elif isinstance(value, list):
                 for child in value:
                     collect_bodies(child)
 
+        # JSON-LD و داده‌های ساختاریافته ناشر
         for script in soup.select('script[type="application/ld+json"]'):
             try:
                 collect_bodies(json.loads(script.string or script.get_text()))
             except (ValueError, TypeError):
                 pass
 
-        # بعضی رسانه‌ها متن خبر را داخل state یا داده‌های hydration نگه می‌دارند.
+        # متن ذخیره‌شده در state و hydration جاوااسکریپت
         for script in soup.find_all("script"):
             raw_script = script.string or script.get_text(" ", strip=True)
             if not raw_script or len(raw_script) > 2_000_000:
@@ -641,22 +657,46 @@ def extract_full_article(news):
             ):
                 for match in re.finditer(pattern, raw_script):
                     try:
-                        decoded = json.loads('"' + match.group(1) + '"')
-                        if len(decoded) >= 220:
-                            candidates.append(split_article_text(decoded))
+                        add_candidate(json.loads('"' + match.group(1) + '"'))
                     except (ValueError, TypeError):
                         pass
 
-        # AMP و داده‌های متنی که بعضی ناشران در meta/script قرار می‌دهند.
+        # متادیتای ناشر؛ گاهی متن توضیح مقاله اینجا کامل‌تر از RSS است.
         for selector in (
-            "amp-story-page", "article", "[itemprop='articleBody']",
-            "[data-testid='article-body']", "[data-testid='article-body-content']",
-            "[data-component='text-block']", ".article-body", ".article__body",
-            ".article-content", ".article__content", ".story-body", ".story-content",
-            ".RichTextArticleBody", ".caas-body", ".article-body-commercial-selector",
-            ".article-body-viewer-selector", ".sc-article-body", "main"
+            'meta[property="og:description"]',
+            'meta[name="description"]',
+            'meta[name="twitter:description"]',
         ):
-            for original_node in soup.select(selector)[:4]:
+            meta = soup.select_one(selector)
+            if meta:
+                add_candidate(meta.get("content", ""), minimum=280)
+
+        # بدنه‌های رایج در سامانه‌های مدیریت محتوای رسانه‌ها
+        selectors = (
+            "article", "[itemprop='articleBody']",
+            "[data-testid*='article-body']", "[data-testid*='article-content']",
+            "[data-testid*='story-body']", "[data-component='text-block']",
+            ".article-body", ".article__body", ".article-content",
+            ".article__content", ".story-body", ".story-content",
+            ".RichTextArticleBody", ".caas-body",
+            ".article-body-commercial-selector", ".article-body-viewer-selector",
+            ".sc-article-body", ".entry-content", ".post-content",
+            ".content__article-body", ".article-content__body",
+            "[class*='article-body']", "[class*='article-content']",
+            "[class*='story-body']", "[data-role='article-body']",
+            "main", "[role='main']",
+        )
+        seen_nodes = set()
+        for selector in selectors:
+            try:
+                nodes = soup.select(selector)[:8]
+            except Exception:
+                continue
+            for original_node in nodes:
+                node_key = (selector, id(original_node))
+                if node_key in seen_nodes:
+                    continue
+                seen_nodes.add(node_key)
                 node = BeautifulSoup(str(original_node), "html.parser")
                 for unwanted in node.select(
                     "script, style, nav, aside, footer, form, "
@@ -668,24 +708,27 @@ def extract_full_article(news):
                     unwanted.decompose()
 
                 paragraphs = []
-                for p in node.select("p"):
+                for p in node.select("p, h2, h3, [data-testid*='paragraph']"):
                     value = re.sub(r"\s+", " ", p.get_text(" ", strip=True)).strip()
-                    if len(value) >= 45 and value.lower() not in {
-                        "read more", "related stories", "advertisement"
-                    } and value not in paragraphs[-2:]:
+                    if (
+                        len(value) >= 45
+                        and value.lower() not in {"read more", "related stories", "advertisement"}
+                        and value not in paragraphs[-3:]
+                    ):
                         paragraphs.append(value)
 
                 body = "\n\n".join(paragraphs)
                 if len(body) >= 220 and len(paragraphs) >= 2:
-                    candidates.append(body)
+                    add_candidate(body)
 
-        # AMP canonical link can expose a simpler article page.
+        # AMP صفحه ساده‌تری برای برخی ناشران ارائه می‌دهد.
         amp_link = soup.find("link", rel=lambda value: value and "amphtml" in value)
         if amp_link and amp_link.get("href"):
             amp_url = urljoin(page_url, amp_link["href"])
             try:
                 amp_response = requests.get(
-                    amp_url, headers=HEADERS, timeout=18, allow_redirects=True
+                    amp_url, headers=browser_headers, timeout=18,
+                    allow_redirects=True
                 )
                 amp_response.raise_for_status()
                 if len(amp_response.content) <= 5_000_000:
@@ -699,25 +742,30 @@ def extract_full_article(news):
                         re.sub(r"\s+", " ", p.get_text(" ", strip=True)).strip()
                         for p in amp_soup.select("article p, main p, p")
                     ]
-                    paragraphs = [p for p in paragraphs if len(p) >= 45]
-                    body = "\n\n".join(dict.fromkeys(paragraphs))
-                    if len(body) >= 220 and len(paragraphs) >= 2:
-                        candidates.append(body)
+                    paragraphs = list(dict.fromkeys(
+                        p for p in paragraphs if len(p) >= 45
+                    ))
+                    if len(paragraphs) >= 2:
+                        add_candidate("\n\n".join(paragraphs))
+
             except requests.RequestException:
                 pass
 
-        cleaned = []
+        # فقط متن‌های معنادار و چندبندی پذیرفته می‌شوند؛ متن ساختگی تولید نمی‌شود.
+        valid_candidates = []
         for candidate in candidates:
             value = clean_article_body(candidate)
-            paragraph_count = len([
-                p for p in value.split("\n\n") if len(p.strip()) >= 45
-            ])
-            if len(value) >= 220 and paragraph_count >= 2:
-                cleaned.append(value)
+            paragraphs = [
+                p.strip() for p in re.split(r"\n\s*\n", value)
+                if len(p.strip()) >= 45
+            ]
+            if len(value) >= 220 and len(paragraphs) >= 2:
+                valid_candidates.append(value)
 
-        if cleaned:
+        if valid_candidates:
             full_text = max(
-                cleaned, key=lambda value: (len(value), len(value.split("\n\n")))
+                valid_candidates,
+                key=lambda value: (len(value), len(value.split("\n\n")))
             )
             current = (news.get("description") or "").strip()
             if len(full_text) > max(180, len(current) * 1.15):
