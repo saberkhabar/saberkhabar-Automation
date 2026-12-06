@@ -1191,7 +1191,13 @@ def score_news_attention(news, corroborating_sources=1):
         "sanctions", "inflation", "oil prices", "economy",
         "artificial intelligence", "technology", "discovery",
         "vaccine", "championship", "final", "world cup", "record",
-        "nasa", "space", "major decision", "approved", "canceled"
+        "nasa", "space", "major decision", "approved", "canceled",
+        "israel", "palestinian", "gaza", "ukraine", "russia",
+        "ceasefire", "hostage", "airstrike", "invasion", "war",
+        "killed", "dead", "death toll", "fatal", "massive protest",
+        "strike", "wildfire", "hurricane", "tornado", "ai policy",
+        "layoffs", "resigns", "resignation", "court ruling",
+        "recall", "ban", "banned", "record high", "record low"
     )
     english_matched = [word for word in english_viral if word in text]
     viral_hits = len(set(matched)) + len(set(english_matched))
@@ -1203,7 +1209,11 @@ def score_news_attention(news, corroborating_sources=1):
     english_topics = (
         "politics", "economy", "technology", "science", "health",
         "sports", "society", "education", "energy", "climate",
-        "environment", "culture"
+        "environment", "culture", "government", "parliament",
+        "minister", "sanctions", "conflict", "war", "business",
+        "company", "companies", "artificial intelligence", " ai ",
+        "research", "court", "crime", "public health", "climate change",
+        "europe", "middle east", "human rights", "immigration"
     )
     english_topic_hits = [word for word in english_topics if word in text]
     topic_hits = len(set(topics)) + len(set(english_topic_hits))
@@ -1256,13 +1266,26 @@ def rank_and_select_news(news_list):
         reverse=True
     )
 
-    minimum_score = 45
-    eligible = [item for item in ranked if item.get("trend_score", 0) >= minimum_score]
+    # حدنصاب ایران ثابت می‌ماند؛ برای خبرهای جهان، به‌دلیل کوتاه‌بودن معمول توضیحات RSS،
+    # حدنصاب کمی پایین‌تر است اما با کلیدواژه‌های مشخص خبری کنترل می‌شود.
+    minimum_score_iran = 45
+    minimum_score_world = 38
+
+    def required_score(item):
+        if item.get("trend_region") == "جهان":
+            return minimum_score_world
+        return minimum_score_iran
+
+    eligible = [
+        item for item in ranked
+        if item.get("trend_score", 0) >= required_score(item)
+    ]
 
     # عیب‌یابی: مشخص شود خبرهای خارجی در کدام مرحله از انتخاب حذف می‌شوند.
     for region in ("ایران", "جهان", "نامشخص"):
         region_items = [item for item in ranked if item.get("trend_region") == region]
-        region_eligible = [item for item in region_items if item.get("trend_score", 0) >= minimum_score]
+        threshold = minimum_score_world if region == "جهان" else minimum_score_iran
+        region_eligible = [item for item in region_items if item.get("trend_score", 0) >= threshold]
         best_scores = [item.get("trend_score", 0) for item in region_items[:5]]
         print(
             f"بررسی انتخاب [{region}]: کل={len(region_items)}، "
