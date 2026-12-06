@@ -15,11 +15,11 @@ from urllib.parse import urlparse, parse_qs, urljoin, quote_plus
 
 
 # =====================================================
-# نسخه 48 - اولویت‌بندی سخت‌گیرانه‌تر خبرهای مهم و حذف خبرهای روتین کم‌ارزش
+# نسخه 50 - ترجمه جایگزین و اولویت‌بندی سخت‌گیرانه‌تر خبرهای مهم و حذف خبرهای روتین کم‌ارزش
 # انتشار خودکار غیرفعال است.
 # =====================================================
 
-VERSION = 49
+VERSION = 50
 DAYS_BACK = 2
 MAX_ITEMS_PER_RSS = 6
 MAX_ITEMS_PER_BING = 5
@@ -821,7 +821,7 @@ def _translate_with_mymemory(text):
         piece = remaining[:450]
         if len(remaining) > 450:
             cut = max(piece.rfind(". "), piece.rfind("! "), piece.rfind("? "),
-                      piece.rfind(" "), piece.rfind("\\n"))
+                      piece.rfind(" "), piece.rfind("\n"))
             if cut > 180:
                 piece = remaining[:cut + 1]
 
@@ -842,7 +842,7 @@ def _translate_with_mymemory(text):
                 (payload.get("responseData") or {}).get("translatedText", "")
             ).strip()
             # خروجی باید واقعاً فارسی باشد؛ خروجی انگلیسی/خالی پذیرفته نیست.
-            if not translated or not re.search(r"[\\u0600-\\u06FF]", translated):
+            if not translated or not re.search(r"[\u0600-\u06FF]", translated):
                 print("سرویس جایگزین ترجمه، خروجی فارسی معتبر نداد.")
                 return text
 
@@ -855,7 +855,7 @@ def _translate_with_mymemory(text):
             print("ترجمه با سرویس جایگزین ناموفق بود:", error)
             return text
 
-    return "\\n".join(chunks) if chunks else text
+    return "\n".join(chunks) if chunks else text
 
 
 def translate_to_persian(text):
@@ -901,7 +901,7 @@ def translate_to_persian(text):
             translated = "".join(
                 part[0] for part in data[0] if part and part[0]
             ).strip()
-            if translated and re.search(r"[\\u0600-\\u06FF]", translated):
+            if translated and re.search(r"[\u0600-\u06FF]", translated):
                 return translated
             break
 
