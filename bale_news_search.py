@@ -15,11 +15,11 @@ from urllib.parse import urlparse, parse_qs, urljoin, quote_plus
 
 
 # =====================================================
-# نسخه 41 - تقویت استخراج متن کامل خبرهای بین‌المللی
+# نسخه 42 - استخراج ساختاریافته و پشتیبانی AMP برای خبرهای بین‌المللی
 # انتشار خودکار غیرفعال است.
 # =====================================================
 
-VERSION = 41
+VERSION = 42
 DAYS_BACK = 2
 MAX_ITEMS_PER_RSS = 6
 MAX_ITEMS_PER_BING = 5
@@ -532,7 +532,7 @@ def clean_article_body(text):
 
 
 def extract_full_article(news):
-    """Extract article text with publisher-specific and generic paragraph fallbacks."""
+    """Extract substantial article text from JSON-LD, AMP, and publisher article containers."""
     url = (news.get("link") or "").strip()
     if not url.startswith(("http://", "https://")):
         return news
@@ -550,101 +550,107 @@ def extract_full_article(news):
         page_url = response.url or url
         candidates = []
 
+        def split_article_text(value):
+            value = re.sub(r"\s+", " ", str(value or "")).strip()
+            if len(value) < 220:
+                return ""
+            sentences = re.split(r"(?<=[.!?])\s+(?=[A-Z0-9“\"'])", value)
+            if len(sentences) >= 3:
+                paragraphs = [
+                    " ".join(sentences[i:i + 2]).strip()
+                    for i in range(0, len(sentences), 2)
+                ]
+                return "\n\n".join(p for p in paragraphs if len(p) >= 45)
+            return value
+
         def collect_bodies(value):
             if isinstance(value, dict):
                 body = value.get("articleBody")
-                if isinstance(body, str) and len(body.strip()) > 180:
-                    candidates.append(body.strip())
+                if isinstance(body, str) and len(body.strip()) >= 220:
+                    candidates.append(split_article_text(body))
                 for child in value.values():
                     collect_bodies(child)
             elif isinstance(value, list):
                 for child in value:
                     collect_bodies(child)
 
-        # JSON-LD is usually the cleanest source when publishers expose it.
         for script in soup.select('script[type="application/ld+json"]'):
             try:
                 collect_bodies(json.loads(script.string or script.get_text()))
             except (ValueError, TypeError):
                 pass
 
-        # Resolve canonical page metadata and inspect common publisher containers.
-        selectors = (
-            "[itemprop='articleBody']",
-            "[data-testid='article-body']",
-            "[data-testid='article-body-content']",
-            "[data-component='text-block']",
-            ".article-body", ".article__body", ".article-content",
-            ".article__content", ".article-body__content",
-            ".article-body__content__summary",
-            ".story-body", ".story-content",
-            ".RichTextArticleBody", ".caas-body",
-            ".article-body-commercial-selector",
-            ".article-body-viewer-selector",
-            ".sc-article-body", ".article__content",
-            "article", "main"
-        )
-
-        unwanted_selector = (
-            "script, style, nav, aside, footer, form, "
-            "[aria-hidden='true'], "
-            "[class*='related'], [class*='comment'], [class*='social'], "
-            "[class*='share'], [class*='advert'], [class*='promo'], "
-            "[class*='newsletter'], [class*='recommend'], "
-            "[id*='related'], [id*='comment'], [id*='advert']"
-        )
-
-        for selector in selectors:
+        # AMP و داده‌های متنی که بعضی ناشران در meta/script قرار می‌دهند.
+        for selector in (
+            "amp-story-page", "article", "[itemprop='articleBody']",
+            "[data-testid='article-body']", "[data-testid='article-body-content']",
+            "[data-component='text-block']", ".article-body", ".article__body",
+            ".article-content", ".article__content", ".story-body", ".story-content",
+            ".RichTextArticleBody", ".caas-body", ".article-body-commercial-selector",
+            ".article-body-viewer-selector", ".sc-article-body", "main"
+        ):
             for original_node in soup.select(selector)[:4]:
                 node = BeautifulSoup(str(original_node), "html.parser")
-                for unwanted in node.select(unwanted_selector):
+                for unwanted in node.select(
+                    "script, style, nav, aside, footer, form, "
+                    "[aria-hidden='true'], [class*='related'], [class*='comment'], "
+                    "[class*='social'], [class*='share'], [class*='advert'], "
+                    "[class*='promo'], [class*='newsletter'], [class*='recommend'], "
+                    "[id*='related'], [id*='comment'], [id*='advert']"
+                ):
                     unwanted.decompose()
 
                 paragraphs = []
                 for p in node.select("p"):
-                    value = re.sub(r"\\s+", " ", p.get_text(" ", strip=True)).strip()
-                    if len(value) < 45:
-                        continue
-                    if value.lower() in {"read more", "related stories", "advertisement"}:
-                        continue
-                    if value not in paragraphs[-2:]:
+                    value = re.sub(r"\s+", " ", p.get_text(" ", strip=True)).strip()
+                    if len(value) >= 45 and value.lower() not in {
+                        "read more", "related stories", "advertisement"
+                    } and value not in paragraphs[-2:]:
                         paragraphs.append(value)
 
-                body = "\\n\\n".join(paragraphs)
+                body = "\n\n".join(paragraphs)
                 if len(body) >= 220 and len(paragraphs) >= 2:
                     candidates.append(body)
 
-        # Last-resort extraction: paragraphs inside main/article only, never the whole page.
-        if not candidates:
-            roots = soup.select("article, main")
-            for root in roots[:3]:
-                for unwanted in root.select(unwanted_selector):
-                    unwanted.decompose()
-                paragraphs = [
-                    re.sub(r"\\s+", " ", p.get_text(" ", strip=True)).strip()
-                    for p in root.select("p")
-                ]
-                paragraphs = [
-                    p for p in paragraphs
-                    if len(p) >= 55
-                    and p.lower() not in {"read more", "related stories", "advertisement"}
-                ]
-                body = "\\n\\n".join(dict.fromkeys(paragraphs))
-                if len(body) >= 300 and len(paragraphs) >= 3:
-                    candidates.append(body)
+        # AMP canonical link can expose a simpler article page.
+        amp_link = soup.find("link", rel=lambda value: value and "amphtml" in value)
+        if amp_link and amp_link.get("href"):
+            amp_url = urljoin(page_url, amp_link["href"])
+            try:
+                amp_response = requests.get(
+                    amp_url, headers=HEADERS, timeout=18, allow_redirects=True
+                )
+                amp_response.raise_for_status()
+                if len(amp_response.content) <= 5_000_000:
+                    amp_soup = BeautifulSoup(amp_response.content, "html.parser")
+                    for unwanted in amp_soup.select(
+                        "script, style, nav, aside, footer, form, "
+                        "[class*='related'], [class*='advert'], [class*='social']"
+                    ):
+                        unwanted.decompose()
+                    paragraphs = [
+                        re.sub(r"\s+", " ", p.get_text(" ", strip=True)).strip()
+                        for p in amp_soup.select("article p, main p, p")
+                    ]
+                    paragraphs = [p for p in paragraphs if len(p) >= 45]
+                    body = "\n\n".join(dict.fromkeys(paragraphs))
+                    if len(body) >= 220 and len(paragraphs) >= 2:
+                        candidates.append(body)
+            except requests.RequestException:
+                pass
 
         cleaned = []
         for candidate in candidates:
             value = clean_article_body(candidate)
-            # Avoid accepting navigation fragments or one-line teaser text as full articles.
-            paragraph_count = len([p for p in value.split("\\n\\n") if len(p.strip()) >= 45])
+            paragraph_count = len([
+                p for p in value.split("\n\n") if len(p.strip()) >= 45
+            ])
             if len(value) >= 220 and paragraph_count >= 2:
                 cleaned.append(value)
 
         if cleaned:
             full_text = max(
-                cleaned,
-                key=lambda value: (len(value), len(value.split("\\n\\n")))
+                cleaned, key=lambda value: (len(value), len(value.split("\n\n")))
             )
             current = (news.get("description") or "").strip()
             if len(full_text) > max(180, len(current) * 1.15):
