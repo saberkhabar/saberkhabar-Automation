@@ -532,22 +532,28 @@ def clean_article_body(text):
 
 
 def extract_full_article(news):
-    """Extract public article text from structured data and publisher article containers."""
+    """Extract article text with publisher-specific and generic paragraph fallbacks."""
     url = (news.get("link") or "").strip()
     if not url.startswith(("http://", "https://")):
         return news
+
     try:
-        response = requests.get(url, headers=HEADERS, timeout=25, allow_redirects=True)
+        response = requests.get(
+            url, headers=HEADERS, timeout=25, allow_redirects=True
+        )
         response.raise_for_status()
         if len(response.content) > 5_000_000:
+            print("صفحه خبر بزرگ‌تر از حد مجاز بود؛ از متن RSS استفاده شد.")
             return news
+
         soup = BeautifulSoup(response.content, "html.parser")
+        page_url = response.url or url
         candidates = []
 
         def collect_bodies(value):
             if isinstance(value, dict):
                 body = value.get("articleBody")
-                if isinstance(body, str) and len(body.strip()) > 200:
+                if isinstance(body, str) and len(body.strip()) > 180:
                     candidates.append(body.strip())
                 for child in value.values():
                     collect_bodies(child)
@@ -555,63 +561,107 @@ def extract_full_article(news):
                 for child in value:
                     collect_bodies(child)
 
+        # JSON-LD is usually the cleanest source when publishers expose it.
         for script in soup.select('script[type="application/ld+json"]'):
             try:
                 collect_bodies(json.loads(script.string or script.get_text()))
             except (ValueError, TypeError):
                 pass
 
+        # Resolve canonical page metadata and inspect common publisher containers.
         selectors = (
-            "[itemprop='articleBody']", "article",
-            "[data-testid='article-body']", "[data-component='text-block']",
+            "[itemprop='articleBody']",
+            "[data-testid='article-body']",
+            "[data-testid='article-body-content']",
+            "[data-component='text-block']",
             ".article-body", ".article__body", ".article-content",
-            ".story-body", ".story-content", ".article__content",
-            ".post-content", ".entry-content", ".content__article-body",
-            ".RichTextArticleBody", ".caas-body", "main"
+            ".article__content", ".article-body__content",
+            ".article-body__content__summary",
+            ".story-body", ".story-content",
+            ".RichTextArticleBody", ".caas-body",
+            ".article-body-commercial-selector",
+            ".article-body-viewer-selector",
+            ".sc-article-body", ".article__content",
+            "article", "main"
         )
+
+        unwanted_selector = (
+            "script, style, nav, aside, footer, form, "
+            "[aria-hidden='true'], "
+            "[class*='related'], [class*='comment'], [class*='social'], "
+            "[class*='share'], [class*='advert'], [class*='promo'], "
+            "[class*='newsletter'], [class*='recommend'], "
+            "[id*='related'], [id*='comment'], [id*='advert']"
+        )
+
         for selector in selectors:
-            for node in soup.select(selector)[:3]:
-                for unwanted in node.select(
-                    "script, style, nav, aside, footer, form, "
-                    ".related, .comments, .social, .share, .advertisement, .ad, "
-                    "[aria-hidden='true'], [class*='promo'], [class*='newsletter']"
-                ):
+            for original_node in soup.select(selector)[:4]:
+                node = BeautifulSoup(str(original_node), "html.parser")
+                for unwanted in node.select(unwanted_selector):
                     unwanted.decompose()
-                paragraphs = [
-                    p.get_text(" ", strip=True)
-                    for p in node.select("p")
-                    if len(p.get_text(" ", strip=True)) > 35
-                ]
-                body = "\n\n".join(paragraphs)
-                if len(body) < 250:
-                    body = "\n\n".join(
-                        line.strip() for line in node.stripped_strings if len(line.strip()) > 35
-                    )
-                if len(body) > 250:
+
+                paragraphs = []
+                for p in node.select("p"):
+                    value = re.sub(r"\\s+", " ", p.get_text(" ", strip=True)).strip()
+                    if len(value) < 45:
+                        continue
+                    if value.lower() in {"read more", "related stories", "advertisement"}:
+                        continue
+                    if value not in paragraphs[-2:]:
+                        paragraphs.append(value)
+
+                body = "\\n\\n".join(paragraphs)
+                if len(body) >= 220 and len(paragraphs) >= 2:
                     candidates.append(body)
 
-        if candidates:
-            cleaned_candidates = [
-                clean_article_body(candidate) for candidate in candidates
-            ]
-            cleaned_candidates = [
-                candidate for candidate in cleaned_candidates if len(candidate) >= 180
-            ]
-            if cleaned_candidates:
-                full_text = max(cleaned_candidates, key=len).strip()
-                current = (news.get("description") or "").strip()
-                if len(full_text) > max(160, len(current) * 1.15):
-                    news["description"] = full_text
-                    news["full_text_extracted"] = True
-                    print(f"متن خبر استخراج شد: {len(full_text)} نویسه.")
-                else:
-                    print("متن صفحه از توضیح RSS کامل‌تر نبود؛ متن قبلی حفظ شد.")
+        # Last-resort extraction: paragraphs inside main/article only, never the whole page.
+        if not candidates:
+            roots = soup.select("article, main")
+            for root in roots[:3]:
+                for unwanted in root.select(unwanted_selector):
+                    unwanted.decompose()
+                paragraphs = [
+                    re.sub(r"\\s+", " ", p.get_text(" ", strip=True)).strip()
+                    for p in root.select("p")
+                ]
+                paragraphs = [
+                    p for p in paragraphs
+                    if len(p) >= 55
+                    and p.lower() not in {"read more", "related stories", "advertisement"}
+                ]
+                body = "\\n\\n".join(dict.fromkeys(paragraphs))
+                if len(body) >= 300 and len(paragraphs) >= 3:
+                    candidates.append(body)
+
+        cleaned = []
+        for candidate in candidates:
+            value = clean_article_body(candidate)
+            # Avoid accepting navigation fragments or one-line teaser text as full articles.
+            paragraph_count = len([p for p in value.split("\\n\\n") if len(p.strip()) >= 45])
+            if len(value) >= 220 and paragraph_count >= 2:
+                cleaned.append(value)
+
+        if cleaned:
+            full_text = max(
+                cleaned,
+                key=lambda value: (len(value), len(value.split("\\n\\n")))
+            )
+            current = (news.get("description") or "").strip()
+            if len(full_text) > max(180, len(current) * 1.15):
+                news["description"] = full_text
+                news["full_text_extracted"] = True
+                news["article_url"] = page_url
+                print(f"متن خبر استخراج شد: {len(full_text)} نویسه.")
             else:
-                print("متن قابل‌اتکای مقاله در صفحه پیدا نشد.")
+                print("متن صفحه از توضیح RSS کامل‌تر نبود؛ متن قبلی حفظ شد.")
         else:
-            print("ساختار متن مقاله در صفحه شناسایی نشد.")
+            print("متن مقاله در ساختارهای شناخته‌شده پیدا نشد؛ متن RSS حفظ شد.")
+
+    except requests.RequestException as error:
+        print("دریافت صفحه خبر ممکن نشد:", type(error).__name__)
     except Exception as error:
         print("استخراج متن کامل ممکن نشد:", type(error).__name__)
+
     return news
 
 def translate_to_persian(text):
