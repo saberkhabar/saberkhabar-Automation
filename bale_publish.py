@@ -327,19 +327,27 @@ def main():
         title_text = news.get("title", "") or ""
         body_text = news.get("description", "") or ""
 
-        # خبر بدون متن کافی، پیش‌نمایش یا انتشار نمی‌شود.
+        # ترجمه متن انگلیسی باید پیش از سنجش تعداد نویسه‌های فارسی انجام شود.
+        # نسخه‌های قبلی، متن کامل انگلیسی را به‌اشتباه به‌دلیل فارسی‌نبودن رد می‌کردند.
+        if needs_translation(title_text + " " + body_text):
+            translated_title = translate_long_text(title_text)
+            translated_body = translate_long_text(body_text)
+
+            if needs_translation(translated_title + " " + translated_body):
+                print("خبر به دلیل ناموفق‌بودن ترجمه کامل رد شد:", title_text)
+                continue
+
+            news["title"] = translated_title
+            news["description"] = translated_body
+            title_text = translated_title
+            body_text = translated_body
+            print("ترجمه فارسی خبر خارجی انجام شد.")
+
+        # خبر کوتاه یا ناقص، حتی پس از ترجمه، وارد پیش‌نمایش و انتشار نمی‌شود.
         persian_chars = len(re.findall(r"[\u0600-\u06FF]", body_text))
         if len(body_text.strip()) < 180 or persian_chars < 70:
             print("خبر به دلیل ناکافی‌بودن متن کامل رد شد:", title_text)
             continue
-
-        # ترجمه بر اساس زبان واقعی متن، نه فقط نام فید؛ برای جلوگیری از باقی‌ماندن انگلیسی.
-        if needs_translation(title_text + " " + body_text):
-            news["title"] = translate_long_text(title_text)
-            news["description"] = translate_long_text(body_text)
-            if needs_translation(news.get("title", "") + " " + news.get("description", "")):
-                print("خبر به دلیل باقی‌ماندن متن انگلیسی منتشر نشد:", title_text)
-                continue
 
         if os.environ.get("PUBLISH_ENABLED", "false").lower() == "true":
             send_news(news)
