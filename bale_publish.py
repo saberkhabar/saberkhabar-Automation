@@ -6,7 +6,7 @@ import html
 import requests
 from difflib import SequenceMatcher
 
-from bale_news_search import search_news, extract_full_article, translate_to_persian, is_international_source
+from bale_news_search import search_news, extract_full_article, translate_to_persian, is_international_source, is_usable_image_url
 
 TOKEN = os.environ.get("BALE_TOKEN")
 CHANNEL = "@nbzkhabar"
@@ -334,6 +334,9 @@ def main():
 
         # فقط خبرهایی که واقعاً قرار است منتشر شوند، از صفحه اصلی استخراج می‌شوند.
         extract_full_article(news)
+        # تصویرهای رهگیری، لوگو و placeholder نباید به پیش‌نمایش یا کانال برسند.
+        if not is_usable_image_url(news.get("image_url", "")):
+            news["image_url"] = ""
         title_text = news.get("title", "") or ""
         body_text = news.get("description", "") or ""
 
@@ -355,8 +358,20 @@ def main():
 
         # خبر کوتاه یا ناقص، حتی پس از ترجمه، وارد پیش‌نمایش و انتشار نمی‌شود.
         persian_chars = len(re.findall(r"[\u0600-\u06FF]", body_text))
-        if len(body_text.strip()) < 180 or persian_chars < 70:
-            print("خبر به دلیل ناکافی‌بودن متن کامل رد شد:", title_text)
+        minimum_body_length = 180
+        if is_international_source(news.get("feed_source") or news.get("source", "")):
+            minimum_body_length = 280
+        sentence_count = len(re.findall(r"[.!?؟۔]+", body_text))
+        if (
+            len(body_text.strip()) < minimum_body_length
+            or persian_chars < 70
+            or (minimum_body_length > 180 and sentence_count < 2)
+        ):
+            print(
+                f"خبر به دلیل ناکافی‌بودن متن رد شد "
+                f"(طول={len(body_text.strip())}، جمله={sentence_count}):",
+                title_text
+            )
             continue
 
         if os.environ.get("PUBLISH_ENABLED", "false").lower() == "true":
