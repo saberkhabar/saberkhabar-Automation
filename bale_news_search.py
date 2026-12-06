@@ -500,6 +500,37 @@ def get_news_data(item):
 
 
 
+def clean_article_body(text):
+    """Remove common webpage furniture and metadata while preserving article paragraphs."""
+    text = html.unescape(str(text or ""))
+    text = re.sub(r"https?://\S+", " ", text)
+    lines = []
+    patterns = (
+        r"^\s*(کد|شناسه)\s*خبر\s*[:：#-]?.*$",
+        r"^\s*(تعداد\s*)?بازدید(ها)?\s*[:：#-]?.*$",
+        r"^\s*(منبع|خبرنگار|گزارشگر)\s*[:：#-].*$",
+        r"^\s*(کپی\s*لینک|اشتراک.?گذاری|گزارش\s*خطا|چاپ)\s*$",
+        r"^\s*(اخبار\s*مرتبط|مطالب\s*مرتبط|بیشتر\s*بخوانید)\s*$",
+        r"^\s*(تبلیغات|آگهی|پیشنهاد\s*سردبیر)\s*$",
+    )
+    for raw in re.split(r"[\r\n]+", text):
+        line = re.sub(r"\s+", " ", raw).strip(" \t|•")
+        if not line or len(line) < 3:
+            continue
+        if any(re.match(p, line, flags=re.IGNORECASE) for p in patterns):
+            continue
+        if re.fullmatch(r"[\d\s|:/._-]{1,30}", line):
+            continue
+        if line.lower() in {"home", "menu", "search", "login", "register", "share"}:
+            continue
+        lines.append(line)
+    compact = []
+    for line in lines:
+        if not compact or line != compact[-1]:
+            compact.append(line)
+    return "\n\n".join(compact).strip()
+
+
 def extract_full_article(news):
     """Extract public article text; never bypass logins, paywalls, or access controls."""
     url = (news.get("link") or "").strip()
@@ -550,12 +581,14 @@ def extract_full_article(news):
                 candidates.append(body)
 
         if candidates:
-            full_text = max(candidates, key=len).strip()
-            full_text = re.sub(r"\n{3,}", "\n\n", full_text)
-            if len(full_text) > max(250, len(news.get("description", "")) * 1.25):
-                news["description"] = full_text
-                news["full_text_extracted"] = True
-                print("متن کامل خبر استخراج شد.")
+            cleaned_candidates = [clean_article_body(candidate) for candidate in candidates]
+            cleaned_candidates = [candidate for candidate in cleaned_candidates if len(candidate) >= 180]
+            if cleaned_candidates:
+                full_text = max(cleaned_candidates, key=len).strip()
+                if len(full_text) > max(250, len(news.get("description", "")) * 1.25):
+                    news["description"] = full_text
+                    news["full_text_extracted"] = True
+                    print("متن کامل خبر پس از پاک‌سازی استخراج شد.")
     except Exception as error:
         print("استخراج متن کامل ممکن نشد:", type(error).__name__)
     return news
@@ -1042,7 +1075,7 @@ def is_duplicate(news, accepted_news):
         )
 
         # تکرار یک رویداد با بازنویسی تیتر یا از منبع دیگر
-        if similarity >= 0.78 or (overlap >= 0.72 and len(words & old_words) >= 3):
+        if similarity >= 0.75 or (overlap >= 0.68 and len(words & old_words) >= 3):
             return True
 
     return False
@@ -1140,6 +1173,18 @@ def rank_and_select_news(news_list):
         count = related_source_count(news, news_list)
         score, reasons = score_news_attention(news, count)
         item = dict(news)
+        title_text = (item.get("title", "") + " " + item.get("description", "")).lower()
+        routine_local_markers = (
+            "معاون اقتصادی استاندار", "دستور پیگیری مطالبات",
+            "برگزاری مسابقات در", "جلسه شورای اداری",
+            "بازدید فرماندار از", "بازدید استاندار از",
+            "تاکید فرماندار بر", "تأکید فرماندار بر",
+            "تاکید استاندار بر", "تأکید استاندار بر",
+            "نشست خبری مدیرکل"
+        )
+        if any(marker in title_text for marker in routine_local_markers):
+            score = max(0, score - 12)
+            reasons.append("اولویت پایین‌تر برای خبر اداری یا محلی")
         item["trend_score"] = score
         item["trend_reasons"] = reasons or ["تازگی و کیفیت کلی خبر"]
         item["trend_region"] = "جهان" if is_international_source(item.get("source", "")) else "ایران"
@@ -1153,24 +1198,33 @@ def rank_and_select_news(news_list):
         reverse=True
     )
 
-    # خبرهای کم‌امتیاز فقط برای پر کردن عدد ۱۵ وارد فهرست نمی‌شوند.
-    minimum_score = 35
+    minimum_score = 45
     eligible = [item for item in ranked if item.get("trend_score", 0) >= minimum_score]
-
-    # از هر رویداد فقط یک تیتر در فهرست منتخب می‌آید؛
-    # امتیاز پوشش چندمنبعی در رتبه‌بندی همان تیتر لحاظ شده است.
     selected = []
+
+    def add_region(region, limit):
+        added = 0
+        for item in eligible:
+            if item.get("trend_region") != region or is_duplicate(item, selected):
+                continue
+            selected.append(item)
+            added += 1
+            if added >= limit:
+                break
+
+    # ابتدا ۵ خبر ایران و ۵ خبر جهان؛ کمبود خبر واجد شرایط با خبر ضعیف جبران نمی‌شود.
+    add_region("ایران", 5)
+    add_region("جهان", 5)
+
     for item in eligible:
-        if is_duplicate(item, selected):
-            continue
-        selected.append(item)
         if len(selected) >= MAX_FINAL_NEWS:
             break
+        if not is_duplicate(item, selected):
+            selected.append(item)
 
-    return selected
+    return selected[:MAX_FINAL_NEWS]
 
 
-# =====================================================
 # ساخت گزارش تصویری GitHub Actions
 # =====================================================
 
@@ -1183,7 +1237,7 @@ def write_github_summary(news_list):
         return
 
     lines = [
-        "# گزارش اخبار ایران و جهان - نسخه 34",
+        "# گزارش اخبار ایران و جهان - نسخه 35",
         "",
         "> امتیاز توجه احتمالی از ۱۰۰ یک برآورد الگوریتمی است؛ آمار واقعی بازدید یا وایرال‌شدن نیست.",
         "",
@@ -1392,7 +1446,7 @@ def search_news():
     print("خبرهای تکراری حذف‌شده:", duplicate_count)
     print("خبرهای دارای تصویر:", image_count)
     print("خبرهای یکتا پس از حذف تکراری:", len(final_news))
-    print("خبرهای منتخب با امتیاز حداقل ۳۵:", len(selected_news))
+    print("خبرهای منتخب با امتیاز حداقل ۴۵:", len(selected_news))
 
     # نمونه تبلیغات حذف‌شده، بدون نمایش نام منبع
     print("\nنمونه تبلیغات حذف‌شده:")
@@ -1428,7 +1482,7 @@ def search_news():
     write_github_summary(selected_news)
 
     print("\nپایان گزارش")
-    print("نسخه 34 اجرا شد.")
+    print("نسخه 35 اجرا شد.")
     print("این فایل فقط خبرها را گردآوری و گزارش می‌کند؛ انتشار در فایل ناشر انجام می‌شود.")
 
     return selected_news
