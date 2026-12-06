@@ -783,7 +783,20 @@ def extract_full_article(news):
             except requests.RequestException:
                 pass
 
-        # فقط متن‌های معنادار و چندبندی پذیرفته می‌شوند؛ متن ساختگی تولید نمی‌شود.
+        # انتخاب متن بر اساس ارتباط با تیتر؛ طول بیشتر به‌تنهایی نشانه متن اصلی نیست.
+        title_words = {
+            word.lower() for word in re.findall(r"[\w\u0600-\u06FF]+", news.get("title", ""))
+            if len(word) > 2
+        }
+        title_stopwords = {
+            "the", "and", "for", "with", "from", "after", "before", "over",
+            "into", "about", "says", "said", "will", "has", "have", "are",
+            "was", "were", "that", "this", "their", "they", "his", "her",
+            "در", "برای", "از", "با", "به", "که", "این", "آن", "یک", "شد",
+            "شود", "کرد", "کرده", "است", "را", "بر", "تا", "اما"
+        }
+        title_words -= title_stopwords
+
         valid_candidates = []
         for candidate in candidates:
             value = clean_article_body(candidate)
@@ -791,24 +804,38 @@ def extract_full_article(news):
                 p.strip() for p in re.split(r"\n\s*\n", value)
                 if len(p.strip()) >= 45
             ]
-            if len(value) >= 220 and len(paragraphs) >= 2:
-                valid_candidates.append(value)
+            if len(value) < 220 or len(paragraphs) < 2:
+                continue
+
+            # ارتباط تیتر با ابتدای متن، معیار اصلی تشخیص مقاله درست است.
+            if title_words:
+                first_paragraphs = " ".join(paragraphs[:5]).lower()
+                first_words = set(re.findall(r"[\w\u0600-\u06FF]+", first_paragraphs))
+                overlap = len(title_words & first_words) / max(1, len(title_words))
+                if overlap < 0.12:
+                    continue
+            else:
+                overlap = 0.0
+
+            # متن‌های بسیار بلند و کم‌ارتباط، معمولاً شامل خبرهای پیشنهادی صفحه‌اند.
+            paragraph_density = min(1.0, len(paragraphs) / 5)
+            quality = overlap * 0.75 + paragraph_density * 0.25
+            valid_candidates.append((quality, len(value), value))
 
         if valid_candidates:
-            full_text = max(
-                valid_candidates,
-                key=lambda value: (len(value), len(value.split("\n\n")))
-            )
+            # ابتدا ارتباط با تیتر و سپس طول متن ملاک است، نه صرفاً بیشترین طول.
+            valid_candidates.sort(key=lambda item: (item[0], min(item[1], 9000)), reverse=True)
+            best_quality, _, full_text = valid_candidates[0]
             current = (news.get("description") or "").strip()
-            if len(full_text) > max(180, len(current) * 1.15):
+            if best_quality >= 0.12 and len(full_text) > max(180, len(current) * 1.15):
                 news["description"] = full_text
                 news["full_text_extracted"] = True
                 news["article_url"] = page_url
-                print(f"متن خبر استخراج شد: {len(full_text)} نویسه.")
+                print(f"متن مرتبط خبر استخراج شد: {len(full_text)} نویسه؛ ارتباط تیتر={best_quality:.2f}.")
             else:
-                print("متن صفحه از توضیح RSS کامل‌تر نبود؛ متن قبلی حفظ شد.")
+                print("متن صفحه ارتباط کافی با تیتر نداشت؛ متن RSS حفظ شد.")
         else:
-            print("متن مقاله در ساختارهای شناخته‌شده پیدا نشد؛ متن RSS حفظ شد.")
+            print("متن مقاله مرتبط در ساختارهای شناخته‌شده پیدا نشد؛ متن RSS حفظ شد.")
 
     except requests.RequestException as error:
         print("دریافت صفحه خبر ممکن نشد:", type(error).__name__)
