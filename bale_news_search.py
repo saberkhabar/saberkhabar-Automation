@@ -15,11 +15,11 @@ from urllib.parse import urlparse, parse_qs, urljoin, quote_plus
 
 
 # =====================================================
-# نسخه 43 - تقویت حذف رویدادهای تکراری و استخراج متن مقاله
+# نسخه 44 - تقویت استخراج متن خارجی و پالایش خبرهای کم‌اهمیت
 # انتشار خودکار غیرفعال است.
 # =====================================================
 
-VERSION = 43
+VERSION = 44
 DAYS_BACK = 2
 MAX_ITEMS_PER_RSS = 6
 MAX_ITEMS_PER_BING = 5
@@ -579,6 +579,29 @@ def extract_full_article(news):
                 collect_bodies(json.loads(script.string or script.get_text()))
             except (ValueError, TypeError):
                 pass
+
+        # بعضی رسانه‌ها متن خبر را داخل state یا داده‌های hydration نگه می‌دارند.
+        for script in soup.find_all("script"):
+            raw_script = script.string or script.get_text(" ", strip=True)
+            if not raw_script or len(raw_script) > 2_000_000:
+                continue
+            if not any(key in raw_script for key in (
+                "articleBody", "article_body", "bodyText", "storyText",
+                "contentBlocks", "paragraphs"
+            )):
+                continue
+            for pattern in (
+                r'"articleBody"\\s*:\\s*"((?:\\\\.|[^"\\\\]){220,})"',
+                r'"bodyText"\\s*:\\s*"((?:\\\\.|[^"\\\\]){220,})"',
+                r'"storyText"\\s*:\\s*"((?:\\\\.|[^"\\\\]){220,})"',
+            ):
+                for match in re.finditer(pattern, raw_script):
+                    try:
+                        decoded = json.loads('"' + match.group(1) + '"')
+                        if len(decoded) >= 220:
+                            candidates.append(split_article_text(decoded))
+                    except (ValueError, TypeError):
+                        pass
 
         # AMP و داده‌های متنی که بعضی ناشران در meta/script قرار می‌دهند.
         for selector in (
@@ -1336,9 +1359,21 @@ def rank_and_select_news(news_list):
             "تاکید استاندار بر", "تأکید استاندار بر",
             "نشست خبری مدیرکل"
         )
+        low_value_markers = (
+            "نشستی با موضوع", "در نشستی با موضوع", "تأکید کردند",
+            "تاکید کردند", "تأکید کرد", "تاکید کرد",
+            "روحیه اجتماعی و نشاط", "روی موج", "فصل زمستان را با",
+            "پیام فرمانده", "پیام مدیرکل", "آغاز ثبت نام دوره",
+            "آغاز ثبت‌نام دوره", "کارآموزی", "گرامیداشت",
+            "مراسم تجلیل", "آیین تجلیل", "نشست هم اندیشی",
+            "نشست هم‌اندیشی", "برنامه های شبکه", "برنامه‌های شبکه"
+        )
         if any(marker in title_text for marker in routine_local_markers):
             score = max(0, score - 12)
             reasons.append("اولویت پایین‌تر برای خبر اداری یا محلی")
+        if any(marker in title_text for marker in low_value_markers):
+            score = max(0, score - 18)
+            reasons.append("کاهش اولویت خبر تشریفاتی، تبلیغاتی یا کم‌اثر")
         item["trend_score"] = score
         item["trend_reasons"] = reasons or ["تازگی و کیفیت کلی خبر"]
         item["trend_region"] = classify_news_region(item)
@@ -1354,8 +1389,8 @@ def rank_and_select_news(news_list):
 
     # حدنصاب ایران ثابت می‌ماند؛ برای خبرهای جهان، به‌دلیل کوتاه‌بودن معمول توضیحات RSS،
     # حدنصاب کمی پایین‌تر است اما با کلیدواژه‌های مشخص خبری کنترل می‌شود.
-    minimum_score_iran = 45
-    minimum_score_world = 38
+    minimum_score_iran = 50
+    minimum_score_world = 42
 
     def required_score(item):
         if item.get("trend_region") == "جهان":
