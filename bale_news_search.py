@@ -1005,28 +1005,45 @@ def is_advertisement(title, description):
 
 def is_duplicate(news, accepted_news):
 
-    title = normalize_text(news["title"])
-    link = news["link"].strip()
+    title = normalize_text(news.get("title", ""))
+    link = (news.get("link") or "").strip()
+
+    # واژه‌های عمومی که در بسیاری از تیترها تکرار می‌شوند،
+    # برای تشخیص یک رویداد خاص ملاک قرار نمی‌گیرند.
+    stop_words = {
+        "اخبار", "خبر", "امروز", "دیروز", "فردا", "اعلام", "کرد",
+        "کرده", "شد", "شود", "است", "برای", "از", "به", "در",
+        "با", "و", "این", "آن", "یک", "های", "آخرین", "جدیدترین",
+        "گزارش", "تصاویر", "جزئیات", "ببینید"
+    }
+    words = {
+        word for word in title.split()
+        if len(word) >= 3 and word not in stop_words
+    }
 
     for old_news in accepted_news:
 
-        old_link = old_news["link"].strip()
-
+        old_link = (old_news.get("link") or "").strip()
         if link and old_link and link == old_link:
             return True
 
-        old_title = normalize_text(old_news["title"])
+        old_title = normalize_text(old_news.get("title", ""))
+        if min(len(title), len(old_title)) < 20:
+            continue
 
-        if min(len(title), len(old_title)) >= 25:
+        similarity = SequenceMatcher(None, title, old_title).ratio()
+        old_words = {
+            word for word in old_title.split()
+            if len(word) >= 3 and word not in stop_words
+        }
+        overlap = (
+            len(words & old_words) / min(len(words), len(old_words))
+            if words and old_words else 0
+        )
 
-            similarity = SequenceMatcher(
-                None,
-                title,
-                old_title
-            ).ratio()
-
-            if similarity >= 0.86:
-                return True
+        # تکرار یک رویداد با بازنویسی تیتر یا از منبع دیگر
+        if similarity >= 0.78 or (overlap >= 0.72 and len(words & old_words) >= 3):
+            return True
 
     return False
 
@@ -1136,22 +1153,21 @@ def rank_and_select_news(news_list):
         reverse=True
     )
 
-    selected = []
-    selected_ids = set()
-    for region in ("ایران", "جهان"):
-        for item in [x for x in ranked if x["trend_region"] == region][:5]:
-            selected.append(item)
-            selected_ids.add(id(item))
+    # خبرهای کم‌امتیاز فقط برای پر کردن عدد ۱۵ وارد فهرست نمی‌شوند.
+    minimum_score = 35
+    eligible = [item for item in ranked if item.get("trend_score", 0) >= minimum_score]
 
-    for item in ranked:
+    # از هر رویداد فقط یک تیتر در فهرست منتخب می‌آید؛
+    # امتیاز پوشش چندمنبعی در رتبه‌بندی همان تیتر لحاظ شده است.
+    selected = []
+    for item in eligible:
+        if is_duplicate(item, selected):
+            continue
+        selected.append(item)
         if len(selected) >= MAX_FINAL_NEWS:
             break
-        if id(item) not in selected_ids:
-            selected.append(item)
-            selected_ids.add(id(item))
 
-    selected.sort(key=lambda item: item.get("trend_score", 0), reverse=True)
-    return selected[:MAX_FINAL_NEWS]
+    return selected
 
 
 # =====================================================
@@ -1167,7 +1183,7 @@ def write_github_summary(news_list):
         return
 
     lines = [
-        "# گزارش اخبار ایران و جهان - نسخه 33",
+        "# گزارش اخبار ایران و جهان - نسخه 34",
         "",
         "> امتیاز توجه احتمالی از ۱۰۰ یک برآورد الگوریتمی است؛ آمار واقعی بازدید یا وایرال‌شدن نیست.",
         "",
@@ -1376,7 +1392,7 @@ def search_news():
     print("خبرهای تکراری حذف‌شده:", duplicate_count)
     print("خبرهای دارای تصویر:", image_count)
     print("خبرهای یکتا پس از حذف تکراری:", len(final_news))
-    print("خبرهای منتخب برای بررسی:", len(selected_news))
+    print("خبرهای منتخب با امتیاز حداقل ۳۵:", len(selected_news))
 
     # نمونه تبلیغات حذف‌شده، بدون نمایش نام منبع
     print("\nنمونه تبلیغات حذف‌شده:")
@@ -1412,7 +1428,7 @@ def search_news():
     write_github_summary(selected_news)
 
     print("\nپایان گزارش")
-    print("نسخه 33 اجرا شد.")
+    print("نسخه 34 اجرا شد.")
     print("این فایل فقط خبرها را گردآوری و گزارش می‌کند؛ انتشار در فایل ناشر انجام می‌شود.")
 
     return selected_news
