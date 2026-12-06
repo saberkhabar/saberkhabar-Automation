@@ -6,7 +6,7 @@ import html
 import requests
 from difflib import SequenceMatcher
 
-from bale_news_search import search_news, extract_full_article, translate_to_persian, is_international_source, is_usable_image_url
+from bale_news_search import search_news, extract_full_article, translate_to_persian, is_international_source, is_usable_image_url, classify_news_region
 
 TOKEN = os.environ.get("BALE_TOKEN")
 CHANNEL = "@nbzkhabar"
@@ -310,14 +310,21 @@ def main():
     sent_ids = set(state)
     topic_history = load_topic_state()
 
-    # پردازش حداکثر ۱۵ خبر منتخب؛ انتشار فقط با اجرای دستی فعال می‌شود.
+    # خبرهای رتبه‌بندی‌شده به‌صورت ذخیره انتخاب می‌شوند؛ اگر متن یک مورد ناقص باشد،
+    # مورد بعدی همان منطقه جایگزین می‌شود تا سهمیه خبرهای باکیفیت خالی نماند.
     published_count = 0
     dry_run_count = 0
-    max_per_run = 15
+    max_per_run = 10
+    region_counts = {"ایران": 0, "جهان": 0}
+    max_per_region = 5
 
     for news in news_list:
-        if published_count >= max_per_run:
+        if published_count + dry_run_count >= max_per_run:
             break
+
+        region = news.get("trend_region") or classify_news_region(news)
+        if region in region_counts and region_counts[region] >= max_per_region:
+            continue
 
         news_id = get_news_id(news)
 
@@ -388,6 +395,8 @@ def main():
             })
             save_topic_state(topic_history)
             published_count += 1
+            if region in region_counts:
+                region_counts[region] += 1
         else:
             print("حالت آزمایشی: این خبر ارسال نمی‌شود و در سابقه انتشار هم ثبت نخواهد شد.")
             print(make_caption(news))
@@ -397,6 +406,8 @@ def main():
                 "date_text": news.get("date_text", "")
             })
             dry_run_count += 1
+            if region in region_counts:
+                region_counts[region] += 1
 
     if published_count:
         print(f"انتشار {published_count} خبر جدید تمام شد.")
