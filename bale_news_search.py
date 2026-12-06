@@ -555,7 +555,7 @@ def extract_full_article(news):
             if len(value) < 220:
                 return ""
             sentences = re.split(r"(?<=[.!?])\s+(?=[A-Z0-9“\"'])", value)
-            if len(sentences) >= 3:
+            if len(sentences) >= 2:
                 paragraphs = [
                     " ".join(sentences[i:i + 2]).strip()
                     for i in range(0, len(sentences), 2)
