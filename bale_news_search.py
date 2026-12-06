@@ -19,7 +19,7 @@ from urllib.parse import urlparse, parse_qs, urljoin, quote_plus
 # انتشار خودکار غیرفعال است.
 # =====================================================
 
-VERSION = 33
+VERSION = 37
 DAYS_BACK = 2
 MAX_ITEMS_PER_RSS = 6
 MAX_ITEMS_PER_BING = 5
@@ -506,9 +506,9 @@ def clean_article_body(text):
     text = re.sub(r"https?://\S+", " ", text)
     lines = []
     patterns = (
-        r"^\s*(کد|شناسه)\s*خبر\s*[:：#-]?.*$",
+        r"^\s*(کد|شناسه)\s*(خبر|مطلب|گزارش)\s*[:：#-]?.*$",
         r"^\s*(تعداد\s*)?بازدید(ها)?\s*[:：#-]?.*$",
-        r"^\s*(منبع|خبرنگار|گزارشگر)\s*[:：#-].*$",
+        r"^\s*(منبع|خبرنگار|گزارشگر|دسته.?بندی|گروه خبری)\s*[:：#-].*$",
         r"^\s*(کپی\s*لینک|اشتراک.?گذاری|گزارش\s*خطا|چاپ)\s*$",
         r"^\s*(اخبار\s*مرتبط|مطالب\s*مرتبط|بیشتر\s*بخوانید)\s*$",
         r"^\s*(تبلیغات|آگهی|پیشنهاد\s*سردبیر)\s*$",
@@ -639,6 +639,41 @@ def is_international_source(name):
     return any(normalize_text(marker) in source for marker in markers)
 
 
+def classify_news_region(news):
+    # نام ناشر واقعی در RSS بر نام فید جست‌وجو اولویت دارد.
+    sources = [news.get("source", ""), news.get("feed_source", "")]
+    iranian_markers = (
+        "ایسنا", "ایرنا", "خبرگزاری مهر", "مهر نیوز", "فارس",
+        "تسنیم", "دانشجو", "صداوسیما", "باشگاه خبرنگاران",
+        "تابناک", "خبرآنلاین", "عصر ایران", "انتخاب", "کارآنلاین",
+        "isna", "irna", "tasnim", "mehr news", "fars news"
+    )
+    for value in sources:
+        source = normalize_text(value)
+        if any(normalize_text(marker) in source for marker in iranian_markers):
+            return "ایران"
+        if is_international_source(source):
+            return "جهان"
+
+    text = normalize_text((news.get("title", "") or "") + " " + (news.get("description", "") or ""))
+    iran_markers = (
+        "ایران", "ایرانی", "تهران", "اصفهان", "شیراز", "تبریز",
+        "مشهد", "کرج", "قم", "اهواز", "کرمانشاه", "رشت", "گیلان"
+    )
+    world_markers = (
+        "آمریکا", "ایالات متحده", "بریتانیا", "انگلیس", "فرانسه",
+        "آلمان", "اوکراین", "روسیه", "چین", "ژاپن", "هند",
+        "اسرائیل", "فلسطین", "غزه", "سازمان ملل", "اتحادیه اروپا",
+        "united states", "britain", "france", "germany", "ukraine",
+        "russia", "china", "japan", "india", "european union"
+    )
+    has_iran = any(normalize_text(marker) in text for marker in iran_markers)
+    has_world = any(normalize_text(marker) in text for marker in world_markers)
+    if has_world and not has_iran:
+        return "جهان"
+    return "ایران"
+
+
 def fetch_rss(name, url):
 
     try:
@@ -659,7 +694,8 @@ def fetch_rss(name, url):
         for item in items:
 
             news = get_news_data(item)
-            news["source"] = name
+            news["source"] = get_child_text(item, "source") or name
+            news["feed_source"] = name
             # ترجمه در مرحله انتشار و پس از استخراج متن مقاله انجام می‌شود؛
             # ترجمه زودهنگام RSS باعث دوباره‌کاری و ناقص ماندن متن‌های بلند بود.
             news_list.append(news)
@@ -675,7 +711,7 @@ def fetch_rss(name, url):
         register_source(name, 0)
         register_error(name, error)
 
-        print("خطا در دریافت یک منبع RSS")
+        print(f"خطا در منبع RSS [{name}]: {type(error).__name__}: {str(error)[:180]}")
 
         return []
 
@@ -1206,7 +1242,7 @@ def rank_and_select_news(news_list):
             reasons.append("اولویت پایین‌تر برای خبر اداری یا محلی")
         item["trend_score"] = score
         item["trend_reasons"] = reasons or ["تازگی و کیفیت کلی خبر"]
-        item["trend_region"] = "جهان" if is_international_source(item.get("source", "")) else "ایران"
+        item["trend_region"] = classify_news_region(item)
         ranked.append(item)
 
     ranked.sort(
@@ -1256,11 +1292,16 @@ def write_github_summary(news_list):
         return
 
     lines = [
-        "# گزارش اخبار ایران و جهان - نسخه 36",
+        f"# گزارش اخبار ایران و جهان - نسخه {VERSION}",
         "",
         "> امتیاز توجه احتمالی از ۱۰۰ یک برآورد الگوریتمی است؛ آمار واقعی بازدید یا وایرال‌شدن نیست.",
         "",
         "پوشش: اخبار ایران و جهان",
+        "",
+        f"منابع RSS ناموفق: {sum(1 for n in RSS_SOURCES if source_counts.get(n, 0) == 0)} از {len(RSS_SOURCES)}",
+        "",
+        "جزئیات منابع RSS:",
+        *[f"- {name}: {source_counts.get(name, 0)} خبر" + (f" | خطا: {source_errors[name][:160]}" if name in source_errors else "") for name in RSS_SOURCES],
         "",
         f"تعداد منتخب ایران: {sum(1 for n in news_list if n.get('trend_region') == 'ایران')}",
         f"تعداد منتخب جهان: {sum(1 for n in news_list if n.get('trend_region') == 'جهان')}",
@@ -1452,7 +1493,7 @@ def search_news():
     # گزارش متنی
     print("\n")
     print("=" * 50)
-    print("گزارش اخبار ایران و جهان - نسخه 33")
+    print(f"گزارش اخبار ایران و جهان - نسخه {VERSION}")
     print("=" * 50)
 
     print("پوشش: اخبار سراسری ایران و جهان")
@@ -1471,6 +1512,15 @@ def search_news():
     print("خبرهای دارای تصویر:", image_count)
     print("خبرهای یکتا پس از حذف تکراری:", len(final_news))
     print("خبرهای منتخب با امتیاز حداقل ۴۵:", len(selected_news))
+    print("تعداد منتخب ایران:", sum(1 for n in selected_news if n.get("trend_region") == "ایران"))
+    print("تعداد منتخب جهان:", sum(1 for n in selected_news if n.get("trend_region") == "جهان"))
+    print("منابع RSS ناموفق:", sum(1 for n in RSS_SOURCES if source_counts.get(n, 0) == 0))
+    print("جزئیات خطاهای منابع:")
+    for source_name, error_text in source_errors.items():
+        print(f"  - {source_name}: {error_text[:220]}")
+    print("وضعیت منابع RSS:")
+    for source_name in RSS_SOURCES:
+        print(f"  - {source_name}: {source_counts.get(source_name, 0)} خبر")
 
     # نمونه تبلیغات حذف‌شده، بدون نمایش نام منبع
     print("\nنمونه تبلیغات حذف‌شده:")
@@ -1506,7 +1556,7 @@ def search_news():
     write_github_summary(selected_news)
 
     print("\nپایان گزارش")
-    print("نسخه 36 اجرا شد.")
+    print(f"نسخه {VERSION} اجرا شد.")
     print("این فایل فقط خبرها را گردآوری و گزارش می‌کند؛ انتشار در فایل ناشر انجام می‌شود.")
 
     return selected_news
