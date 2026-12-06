@@ -555,6 +555,13 @@ def extract_full_article(news):
 
         soup = BeautifulSoup(response.content, "html.parser")
         page_url = response.url or url
+        # اگر RSS تصویر نداشت، تصویر اصلی صفحه خبر را از متادیتا بردار.
+        if not news.get("image_url"):
+            image_meta = soup.find("meta", property="og:image") or soup.find("meta", attrs={"name": "twitter:image"})
+            if image_meta and image_meta.get("content"):
+                candidate_image = urljoin(page_url, image_meta.get("content", "").strip())
+                if candidate_image.startswith(("http://", "https://")):
+                    news["image_url"] = candidate_image
         candidates = []
 
         def split_article_text(value):
