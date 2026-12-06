@@ -5,6 +5,8 @@ import html
 import json
 import time
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 import xml.etree.ElementTree as ET
 
 from bs4 import BeautifulSoup
@@ -25,6 +27,12 @@ MAX_ITEMS_PER_RSS = 8
 MAX_ITEMS_PER_BING = 5
 MAX_FINAL_NEWS = 30
 HEADERS = {"User-Agent": "Mozilla/5.0"}
+
+HTTP_SESSION = requests.Session()
+HTTP_RETRY = Retry(total=2, connect=2, read=2, status=2, backoff_factor=0.7, status_forcelist=(429, 500, 502, 503, 504), allowed_methods=frozenset({"GET"}), respect_retry_after_header=True)
+HTTP_ADAPTER = HTTPAdapter(max_retries=HTTP_RETRY, pool_connections=20, pool_maxsize=20)
+HTTP_SESSION.mount("https://", HTTP_ADAPTER)
+HTTP_SESSION.mount("http://", HTTP_ADAPTER)
 
 def google_news_rss(query, region="US", language="en"):
     encoded = quote_plus(query)
@@ -589,8 +597,8 @@ def extract_full_article(news):
     }
 
     try:
-        response = requests.get(
-            url, headers=browser_headers, timeout=25,
+        response = HTTP_SESSION.get(
+            url, headers=browser_headers, timeout=(10, 25),
             allow_redirects=True
         )
         response.raise_for_status()
@@ -758,8 +766,8 @@ def extract_full_article(news):
         if amp_link and amp_link.get("href"):
             amp_url = urljoin(page_url, amp_link["href"])
             try:
-                amp_response = requests.get(
-                    amp_url, headers=browser_headers, timeout=18,
+                amp_response = HTTP_SESSION.get(
+                    amp_url, headers=browser_headers, timeout=(8, 18),
                     allow_redirects=True
                 )
                 amp_response.raise_for_status()
@@ -856,8 +864,13 @@ def extract_full_article(news):
         else:
             print("متن مقاله با تطابق کافی در ساختارهای شناخته‌شده پیدا نشد؛ متن RSS حفظ شد.")
 
+    except requests.HTTPError as error:
+        status = error.response.status_code if error.response is not None else "نامشخص"
+        host = urlparse(url).netloc or "ناشناخته"
+        print(f"دریافت صفحه خبر ممکن نشد: HTTP {status} از {host}؛ متن RSS حفظ شد.")
     except requests.RequestException as error:
-        print("دریافت صفحه خبر ممکن نشد:", type(error).__name__)
+        host = urlparse(url).netloc or "ناشناخته"
+        print(f"خطای شبکه هنگام دریافت خبر از {host}: {type(error).__name__}؛ متن RSS حفظ شد.")
     except Exception as error:
         print("استخراج متن کامل ممکن نشد:", type(error).__name__)
 
