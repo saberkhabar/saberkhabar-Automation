@@ -15,13 +15,13 @@ from urllib.parse import urlparse, parse_qs, urljoin, quote_plus
 
 
 # =====================================================
-# نسخه 50 - ترجمه جایگزین و اولویت‌بندی سخت‌گیرانه‌تر خبرهای مهم و حذف خبرهای روتین کم‌ارزش
+# نسخه 51 - گسترش منابع ایران و افزودن مسیر دوم ترجمه
 # انتشار خودکار غیرفعال است.
 # =====================================================
 
-VERSION = 50
+VERSION = 51
 DAYS_BACK = 2
-MAX_ITEMS_PER_RSS = 6
+MAX_ITEMS_PER_RSS = 8
 MAX_ITEMS_PER_BING = 5
 MAX_FINAL_NEWS = 30
 HEADERS = {"User-Agent": "Mozilla/5.0"}
@@ -51,6 +51,12 @@ RSS_SOURCES = {
     "فارس (جست‌وجوی خبری)": "https://news.google.com/rss/search?q=site%3Afarsnews.ir&hl=fa&gl=IR&ceid=IR%3Afa",
     "دانشجو (جست‌وجوی خبری)": "https://news.google.com/rss/search?q=site%3Asnn.ir&hl=fa&gl=IR&ceid=IR%3Afa",
     "کارآنلاین (جست‌وجوی خبری)": "https://news.google.com/rss/search?q=site%3Akar-online.com&hl=fa&gl=IR&ceid=IR%3Afa",
+    "اقتصادنیوز (جست‌وجوی خبری)": "https://news.google.com/rss/search?q=site%3Aeghtesadnews.com&hl=fa&gl=IR&ceid=IR%3Afa",
+    "دنیای اقتصاد (جست‌وجوی خبری)": "https://news.google.com/rss/search?q=site%3Adonya-e-eqtesad.com&hl=fa&gl=IR&ceid=IR%3Afa",
+    "تجارت‌نیوز (جست‌وجوی خبری)": "https://news.google.com/rss/search?q=site%3Atejaratnews.com&hl=fa&gl=IR&ceid=IR%3Afa",
+    "اقتصادآنلاین (جست‌وجوی خبری)": "https://news.google.com/rss/search?q=site%3Aeghtesadonline.com&hl=fa&gl=IR&ceid=IR%3Afa",
+    "زومیت (جست‌وجوی خبری)": "https://news.google.com/rss/search?q=site%3Azomit.ir&hl=fa&gl=IR&ceid=IR%3Afa",
+    "دیجیاتو (جست‌وجوی خبری)": "https://news.google.com/rss/search?q=site%3Adigiato.com&hl=fa&gl=IR&ceid=IR%3Afa",
     # پوشش جهان؛ منابع فارسی و رسانه‌های بین‌المللی
     "BBC فارسی": "https://news.google.com/rss/search?q=site%3Abbc.com%2Fpersian&hl=fa&gl=IR&ceid=IR%3Afa",
     "دویچه‌وله فارسی": "https://news.google.com/rss/search?q=site%3Adw.com%2Ffa-ir&hl=fa&gl=IR&ceid=IR%3Afa",
@@ -915,6 +921,11 @@ def translate_to_persian(text):
         except (ValueError, TypeError, IndexError, KeyError) as error:
             print("پاسخ ترجمه گوگل قابل پردازش نبود:", error)
             break
+
+    print("تلاش با سرویس جایگزین Lingva آغاز شد.")
+    translated = _translate_with_lingva(text)
+    if translated and re.search(r"[\\u0600-\\u06FF]", translated):
+        return translated
 
     print("تلاش با سرویس جایگزین MyMemory آغاز شد.")
     return _translate_with_mymemory(text)
