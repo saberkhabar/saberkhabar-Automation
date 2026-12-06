@@ -812,32 +812,63 @@ def extract_full_article(news):
     return news
 
 def translate_to_persian(text):
-    """ترجمه متن انگلیسی به فارسی؛ در صورت خطا، متن اصلی را برمی‌گرداند."""
+    """ترجمه متن انگلیسی با تلاش مجدد کنترل‌شده برای خطاهای موقت و محدودیت 429."""
     text = (text or "").strip()
     if not text:
         return text
-    try:
-        response = requests.get(
-            "https://translate.googleapis.com/translate_a/single",
-            params={
-                "client": "gtx",
-                "sl": "auto",
-                "tl": "fa",
-                "dt": "t",
-                "q": text[:4500],
-            },
-            headers=HEADERS,
-            timeout=20,
-        )
-        response.raise_for_status()
-        data = response.json()
-        translated = "".join(
-            part[0] for part in data[0] if part and part[0]
-        ).strip()
-        return translated or text
-    except Exception as error:
-        print("ترجمه خبر ناموفق بود:", error)
-        return text
+
+    endpoint = "https://translate.googleapis.com/translate_a/single"
+    params = {
+        "client": "gtx",
+        "sl": "auto",
+        "tl": "fa",
+        "dt": "t",
+        "q": text[:4500],
+    }
+
+    for attempt in range(3):
+        try:
+            response = requests.get(
+                endpoint,
+                params=params,
+                headers=HEADERS,
+                timeout=25,
+            )
+
+            # محدودیت موقت یا اختلال سرور: با فاصله بیشتر دوباره تلاش کن.
+            if response.status_code == 429 or response.status_code >= 500:
+                if attempt < 2:
+                    retry_after = response.headers.get("Retry-After", "")
+                    try:
+                        delay = min(10, max(2, float(retry_after)))
+                    except (TypeError, ValueError):
+                        delay = 2 ** (attempt + 1)
+                    print(
+                        f"محدودیت موقت ترجمه ({response.status_code})؛ "
+                        f"تلاش مجدد پس از {delay} ثانیه."
+                    )
+                    time.sleep(delay)
+                    continue
+
+            response.raise_for_status()
+            data = response.json()
+            translated = "".join(
+                part[0] for part in data[0] if part and part[0]
+            ).strip()
+            return translated or text
+
+        except requests.RequestException as error:
+            if attempt < 2:
+                delay = 2 ** (attempt + 1)
+                print(f"اختلال ترجمه؛ تلاش مجدد پس از {delay} ثانیه.")
+                time.sleep(delay)
+                continue
+            print("ترجمه خبر پس از ۳ تلاش ناموفق بود:", error)
+        except (ValueError, TypeError, IndexError, KeyError) as error:
+            print("پاسخ ترجمه قابل پردازش نبود:", error)
+            break
+
+    return text
 
 
 def is_international_source(name):
