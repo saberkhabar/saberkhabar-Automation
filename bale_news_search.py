@@ -15,11 +15,11 @@ from urllib.parse import urlparse, parse_qs, urljoin, quote_plus
 
 
 # =====================================================
-# نسخه 42 - استخراج ساختاریافته و پشتیبانی AMP برای خبرهای بین‌المللی
+# نسخه 43 - تقویت حذف رویدادهای تکراری و استخراج متن مقاله
 # انتشار خودکار غیرفعال است.
 # =====================================================
 
-VERSION = 42
+VERSION = 43
 DAYS_BACK = 2
 MAX_ITEMS_PER_RSS = 6
 MAX_ITEMS_PER_BING = 5
@@ -1154,45 +1154,55 @@ def is_advertisement(title, description):
 # =====================================================
 
 def is_duplicate(news, accepted_news):
-
     title = normalize_text(news.get("title", ""))
     link = (news.get("link") or "").strip()
 
-    # واژه‌های عمومی که در بسیاری از تیترها تکرار می‌شوند،
-    # برای تشخیص یک رویداد خاص ملاک قرار نمی‌گیرند.
     stop_words = {
         "اخبار", "خبر", "امروز", "دیروز", "فردا", "اعلام", "کرد",
         "کرده", "شد", "شود", "است", "برای", "از", "به", "در",
         "با", "و", "این", "آن", "یک", "های", "آخرین", "جدیدترین",
-        "گزارش", "تصاویر", "جزئیات", "ببینید"
+        "گزارش", "تصاویر", "جزئیات", "ببینید", "the", "a", "an",
+        "and", "of", "in", "on", "as", "says", "said", "latest",
+        "news", "with", "after", "over", "for", "to", "from"
     }
-    words = {
-        word for word in title.split()
-        if len(word) >= 3 and word not in stop_words
+    words = {word for word in title.split() if len(word) >= 3 and word not in stop_words}
+
+    # نام مکان‌ها و طرف‌های یک رویداد؛ برای تیترهای بازنویسی‌شده از رسانه‌های مختلف
+    event_entities = {
+        "غزه", "gaza", "حماس", "hamas", "اسرائیل", "israel",
+        "اوکراین", "ukraine", "روسیه", "russia", "ایران", "iran",
+        "نتانیاهو", "netanyahu", "ترامپ", "trump", "زلزله", "earthquake",
+        "سیل", "flood", "مدارس", "schools", "آنفلوآنزا", "influenza"
+    }
+    event_actions = {
+        "کشته", "کشت", "قتل", "حمله", "حملات", "strike", "strikes",
+        "killed", "kill", "dies", "dead", "تعطیل", "غیرحضوری",
+        "closed", "closure", "زلزله", "earthquake", "اعلام", "announces"
     }
 
     for old_news in accepted_news:
-
         old_link = (old_news.get("link") or "").strip()
         if link and old_link and link == old_link:
             return True
 
         old_title = normalize_text(old_news.get("title", ""))
-        if min(len(title), len(old_title)) < 20:
+        if min(len(title), len(old_title)) < 18:
             continue
 
+        old_words = {word for word in old_title.split() if len(word) >= 3 and word not in stop_words}
+        shared = words & old_words
         similarity = SequenceMatcher(None, title, old_title).ratio()
-        old_words = {
-            word for word in old_title.split()
-            if len(word) >= 3 and word not in stop_words
-        }
-        overlap = (
-            len(words & old_words) / min(len(words), len(old_words))
-            if words and old_words else 0
-        )
+        overlap = len(shared) / min(len(words), len(old_words)) if words and old_words else 0
 
-        # تکرار یک رویداد با بازنویسی تیتر یا از منبع دیگر
-        if similarity >= 0.75 or (overlap >= 0.68 and len(words & old_words) >= 3):
+        shared_entities = shared & event_entities
+        has_related_action = bool((words & event_actions) or (old_words & event_actions))
+
+        # شباهت متنی معمول یا اشتراک چند واژه کلیدی
+        if similarity >= 0.70 or (overlap >= 0.55 and len(shared) >= 3):
+            return True
+
+        # تیترهای متفاوت درباره یک رویداد مشخص (مثلاً چند رسانه درباره یک اتفاق در غزه)
+        if len(shared_entities) >= 2 and has_related_action and len(shared) >= 2:
             return True
 
     return False
