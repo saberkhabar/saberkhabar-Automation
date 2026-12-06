@@ -15,11 +15,11 @@ from urllib.parse import urlparse, parse_qs, urljoin, quote_plus
 
 
 # =====================================================
-# نسخه 45 - تقویت فیدهای مستقیم و تنوع خبرهای ایران
+# نسخه 46 - پالایش تصاویر و مدیریت خطاهای فید
 # انتشار خودکار غیرفعال است.
 # =====================================================
 
-VERSION = 45
+VERSION = 46
 DAYS_BACK = 2
 MAX_ITEMS_PER_RSS = 6
 MAX_ITEMS_PER_BING = 5
@@ -59,7 +59,6 @@ RSS_SOURCES = {
     "الجزیره (جست‌وجوی خبری)": "https://news.google.com/rss/search?q=site%3Aaljazeera.com&hl=fa&gl=IR&ceid=IR%3Afa",
     # فیدهای مستقیم با توضیحات RSS معمولاً کامل‌تر از نتایج Google News هستند.
     "BBC News - فید مستقیم": "https://feeds.bbci.co.uk/news/world/rss.xml",
-    "The Guardian - فید مستقیم": "https://www.theguardian.com/world/rss",
     "NPR - فید مستقیم": "https://feeds.npr.org/1001/rss.xml",
     "France 24 - فید مستقیم": "https://www.france24.com/en/rss",
     "Deutsche Welle - فید مستقیم": "https://rss.dw.com/rdf/rss-en-all",
@@ -339,6 +338,32 @@ def prepare_news_text(title, description):
 
 
 # =====================================================
+# اعتبارسنجی تصویر خبر
+# =====================================================
+def is_usable_image_url(url):
+    """Reject tracking pixels, logos, avatars and non-editorial image assets."""
+    if not url or not url.startswith(("http://", "https://")):
+        return False
+    parsed = urlparse(url)
+    path = (parsed.path or "").lower()
+    query = (parsed.query or "").lower()
+    blocked = (
+        "pixel", "tracking", "tracker", "analytics", "beacon",
+        "spacer", "transparent", "favicon", "logo", "avatar",
+        "sprite", "placeholder", "default-image", "1x1"
+    )
+    if any(token in path for token in blocked):
+        return False
+    if any(token in query for token in ("pixel=", "tracking=", "output=1", "story=nx-")):
+        return False
+    if path.endswith((".svg", ".gif")) and any(
+        token in path for token in ("logo", "icon", "pixel", "spacer")
+    ):
+        return False
+    return True
+
+
+# =====================================================
 # استخراج تصویر از RSS
 # =====================================================
 
@@ -355,7 +380,7 @@ def get_image_url(item):
 
             media_type = element.attrib.get("type", "").lower()
 
-            if image_url and (
+            if image_url and is_usable_image_url(image_url) and (
                 tag != "enclosure"
                 or media_type.startswith("image/")
                 or not media_type
@@ -383,7 +408,7 @@ def get_image_url(item):
                     or img.get("data-original")
                 )
 
-                if image_url:
+                if image_url and is_usable_image_url(image_url):
                     return image_url
 
     return ""
@@ -556,12 +581,17 @@ def extract_full_article(news):
         soup = BeautifulSoup(response.content, "html.parser")
         page_url = response.url or url
         # اگر RSS تصویر نداشت، تصویر اصلی صفحه خبر را از متادیتا بردار.
-        if not news.get("image_url"):
-            image_meta = soup.find("meta", property="og:image") or soup.find("meta", attrs={"name": "twitter:image"})
-            if image_meta and image_meta.get("content"):
-                candidate_image = urljoin(page_url, image_meta.get("content", "").strip())
-                if candidate_image.startswith(("http://", "https://")):
-                    news["image_url"] = candidate_image
+        if not news.get("image_url") or not is_usable_image_url(news.get("image_url")):
+            news["image_url"] = ""
+            for image_meta in soup.find_all("meta"):
+                property_name = (image_meta.get("property") or "").lower()
+                meta_name = (image_meta.get("name") or "").lower()
+                if property_name == "og:image" or meta_name in ("twitter:image", "twitter:image:src"):
+                    raw_image = (image_meta.get("content") or "").strip()
+                    candidate_image = urljoin(page_url, raw_image)
+                    if is_usable_image_url(candidate_image):
+                        news["image_url"] = candidate_image
+                        break
         candidates = []
 
         def split_article_text(value):
