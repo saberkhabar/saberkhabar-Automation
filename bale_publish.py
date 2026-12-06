@@ -330,6 +330,13 @@ def main():
         extract_full_article(news)
         title_text = news.get("title", "") or ""
         body_text = news.get("description", "") or ""
+
+        # خبر بدون متن کافی، پیش‌نمایش یا انتشار نمی‌شود.
+        persian_chars = len(re.findall(r"[\\u0600-\\u06FF]", body_text))
+        if len(body_text.strip()) < 180 or persian_chars < 70:
+            print("خبر به دلیل ناکافی‌بودن متن کامل رد شد:", title_text)
+            continue
+
         # ترجمه بر اساس زبان واقعی متن، نه فقط نام فید؛ برای جلوگیری از باقی‌ماندن انگلیسی.
         if needs_translation(title_text + " " + body_text):
             news["title"] = translate_long_text(title_text)
