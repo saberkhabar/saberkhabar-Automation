@@ -358,9 +358,11 @@ def main():
 
         # خبر کوتاه یا ناقص، حتی پس از ترجمه، وارد پیش‌نمایش و انتشار نمی‌شود.
         persian_chars = len(re.findall(r"[\u0600-\u06FF]", body_text))
-        minimum_body_length = 180
+        # متن ناقص RSS نباید به‌جای گزارش کامل وارد پیش‌نمایش یا کانال شود.
+        # برای خبرهای خارجی حداقل طول بیشتر است تا تیتر/خلاصه یک‌جمله‌ای پذیرفته نشود.
+        minimum_body_length = 220
         if is_international_source(news.get("feed_source") or news.get("source", "")):
-            minimum_body_length = 280
+            minimum_body_length = 320
         sentence_count = len(re.findall(r"[.!?؟۔]+", body_text))
         if (
             len(body_text.strip()) < minimum_body_length
