@@ -811,8 +811,55 @@ def extract_full_article(news):
 
     return news
 
+def _translate_with_mymemory(text):
+    """سرویس جایگزین رایگان؛ درخواست‌ها به قطعه‌های کوتاه تقسیم می‌شوند."""
+    endpoint = "https://api.mymemory.translated.net/get"
+    chunks = []
+    remaining = (text or "").strip()
+
+    while remaining:
+        piece = remaining[:450]
+        if len(remaining) > 450:
+            cut = max(piece.rfind(". "), piece.rfind("! "), piece.rfind("? "),
+                      piece.rfind(" "), piece.rfind("\\n"))
+            if cut > 180:
+                piece = remaining[:cut + 1]
+
+        try:
+            response = requests.get(
+                endpoint,
+                params={"q": piece, "langpair": "en|fa"},
+                headers=HEADERS,
+                timeout=20,
+            )
+            response.raise_for_status()
+            payload = response.json()
+            if payload.get("responseStatus") != 200:
+                print("سرویس جایگزین ترجمه پاسخ موفق نداد.")
+                return text
+
+            translated = html.unescape(
+                (payload.get("responseData") or {}).get("translatedText", "")
+            ).strip()
+            # خروجی باید واقعاً فارسی باشد؛ خروجی انگلیسی/خالی پذیرفته نیست.
+            if not translated or not re.search(r"[\\u0600-\\u06FF]", translated):
+                print("سرویس جایگزین ترجمه، خروجی فارسی معتبر نداد.")
+                return text
+
+            chunks.append(translated)
+            remaining = remaining[len(piece):].lstrip()
+            if remaining:
+                time.sleep(1.2)
+
+        except (requests.RequestException, ValueError, TypeError) as error:
+            print("ترجمه با سرویس جایگزین ناموفق بود:", error)
+            return text
+
+    return "\\n".join(chunks) if chunks else text
+
+
 def translate_to_persian(text):
-    """ترجمه متن انگلیسی با تلاش مجدد کنترل‌شده برای خطاهای موقت و محدودیت 429."""
+    """ترجمه با Google؛ در صورت محدودیت، استفاده از سرویس جایگزین."""
     text = (text or "").strip()
     if not text:
         return text
@@ -835,7 +882,6 @@ def translate_to_persian(text):
                 timeout=25,
             )
 
-            # محدودیت موقت یا اختلال سرور: با فاصله بیشتر دوباره تلاش کن.
             if response.status_code == 429 or response.status_code >= 500:
                 if attempt < 2:
                     retry_after = response.headers.get("Retry-After", "")
@@ -855,7 +901,9 @@ def translate_to_persian(text):
             translated = "".join(
                 part[0] for part in data[0] if part and part[0]
             ).strip()
-            return translated or text
+            if translated and re.search(r"[\\u0600-\\u06FF]", translated):
+                return translated
+            break
 
         except requests.RequestException as error:
             if attempt < 2:
@@ -863,12 +911,13 @@ def translate_to_persian(text):
                 print(f"اختلال ترجمه؛ تلاش مجدد پس از {delay} ثانیه.")
                 time.sleep(delay)
                 continue
-            print("ترجمه خبر پس از ۳ تلاش ناموفق بود:", error)
+            print("ترجمه گوگل پس از ۳ تلاش ناموفق بود:", error)
         except (ValueError, TypeError, IndexError, KeyError) as error:
-            print("پاسخ ترجمه قابل پردازش نبود:", error)
+            print("پاسخ ترجمه گوگل قابل پردازش نبود:", error)
             break
 
-    return text
+    print("تلاش با سرویس جایگزین MyMemory آغاز شد.")
+    return _translate_with_mymemory(text)
 
 
 def is_international_source(name):
