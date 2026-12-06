@@ -624,17 +624,19 @@ def translate_to_persian(text):
 
 
 def is_international_source(name):
+    source = normalize_text(name or "")
     markers = (
-        "Associated Press", "The New York Times", "The Washington Post",
-        "NPR", "NBC News", "ABC News", "CBS News", "CNN",
-        "BBC News", "BBC فارسی", "The Guardian", "Sky News", "The Independent",
-        "Financial Times", "Deutsche Welle", "دویچه‌وله فارسی", "Der Spiegel",
-        "France 24", "Euronews", "Politico Europe", "The Local",
+        "associated press", "apnews", "new york times", "nytimes",
+        "washington post", "npr", "nbc news", "abc news", "cbs news", "cnn",
+        "bbc news", "bbc فارسی", "the guardian", "sky news", "the independent",
+        "financial times", "deutsche welle", "دویچه وله فارسی", "der spiegel",
+        "france 24", "euronews", "politico europe", "the local",
         "خبر فوری آمریکا", "خبر فوری بریتانیا", "خبر فوری اروپا",
-        "رویترز", "Reuters", "الجزیره", "Al Jazeera",
-        "آسوشیتدپرس",
+        "رویترز", "reuters", "الجزیره", "al jazeera", "آسوشیتدپرس",
+        "world", "international", "europe", "united states", "uk news",
+        "آمریکا", "بریتانیا", "اروپا", "جهان"
     )
-    return any(marker in name for marker in markers)
+    return any(normalize_text(marker) in source for marker in markers)
 
 
 def fetch_rss(name, url):
@@ -1144,13 +1146,30 @@ def score_news_attention(news, corroborating_sources=1):
         reasons.append(f"پوشش چند منبع ({corroborating_sources})")
 
     matched = [word for word in VIRAL_KEYWORDS if normalize_text(word) in text]
-    score += min(25, len(matched) * 5)
-    if matched:
-        reasons.append("موضوع پرکشش: " + "، ".join(matched[:2]))
+    english_viral = (
+        "breaking", "crisis", "earthquake", "flood", "warning",
+        "election", "president", "prime minister", "agreement",
+        "sanctions", "inflation", "oil prices", "economy",
+        "artificial intelligence", "technology", "discovery",
+        "vaccine", "championship", "final", "world cup", "record",
+        "nasa", "space", "major decision", "approved", "canceled"
+    )
+    english_matched = [word for word in english_viral if word in text]
+    viral_hits = len(set(matched)) + len(set(english_matched))
+    score += min(25, viral_hits * 5)
+    if matched or english_matched:
+        reasons.append("موضوع پرکشش/خبر مهم")
 
     topics = [word for word in TOPIC_KEYWORDS if normalize_text(word) in text]
-    score += min(15, len(topics) * 5)
-    if topics:
+    english_topics = (
+        "politics", "economy", "technology", "science", "health",
+        "sports", "society", "education", "energy", "climate",
+        "environment", "culture"
+    )
+    english_topic_hits = [word for word in english_topics if word in text]
+    topic_hits = len(set(topics)) + len(set(english_topic_hits))
+    score += min(15, topic_hits * 5)
+    if topic_hits:
         reasons.append("حوزه مورد توجه عمومی")
 
     if news.get("image_url", "").startswith(("http://", "https://")):
@@ -1237,11 +1256,16 @@ def write_github_summary(news_list):
         return
 
     lines = [
-        "# گزارش اخبار ایران و جهان - نسخه 35",
+        "# گزارش اخبار ایران و جهان - نسخه 36",
         "",
         "> امتیاز توجه احتمالی از ۱۰۰ یک برآورد الگوریتمی است؛ آمار واقعی بازدید یا وایرال‌شدن نیست.",
         "",
         "پوشش: اخبار ایران و جهان",
+        "",
+        f"تعداد منتخب ایران: {sum(1 for n in news_list if n.get('trend_region') == 'ایران')}",
+        f"تعداد منتخب جهان: {sum(1 for n in news_list if n.get('trend_region') == 'جهان')}",
+        "",
+        "هدف انتخاب: حداکثر ۵ خبر ایران + حداکثر ۵ خبر جهان + ۵ خبر برتر باقی‌مانده؛ سقف کل ۱۵ خبر و فقط در صورت عبور از امتیاز حداقل.",
         "",
         "انتشار خودکار غیرفعال است.",
         "",
@@ -1482,7 +1506,7 @@ def search_news():
     write_github_summary(selected_news)
 
     print("\nپایان گزارش")
-    print("نسخه 35 اجرا شد.")
+    print("نسخه 36 اجرا شد.")
     print("این فایل فقط خبرها را گردآوری و گزارش می‌کند؛ انتشار در فایل ناشر انجام می‌شود.")
 
     return selected_news
