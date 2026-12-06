@@ -15,11 +15,11 @@ from urllib.parse import urlparse, parse_qs, urljoin, quote_plus
 
 
 # =====================================================
-# نسخه 38 - تشخیص اولویت فید و گزارش عیب‌یابی انتخاب
+# نسخه 39 - نمونه‌گیری از خبرهای خارجی برای تنظیم امتیازدهی
 # انتشار خودکار غیرفعال است.
 # =====================================================
 
-VERSION = 38
+VERSION = 39
 DAYS_BACK = 2
 MAX_ITEMS_PER_RSS = 6
 MAX_ITEMS_PER_BING = 5
@@ -1269,6 +1269,24 @@ def rank_and_select_news(news_list):
             f"امتیازدارِ واجدشرایط={len(region_eligible)}، "
             f"بالاترین امتیازها={best_scores}"
         )
+
+        # نمونه‌های برتر هر منطقه برای تشخیص علت امتیاز پایین
+        if region == "جهان":
+            for sample_no, sample in enumerate(region_items[:5], start=1):
+                sample_date = sample.get("date")
+                age_hours = (
+                    round(max(0, (datetime.now(timezone.utc) - sample_date).total_seconds() / 3600), 1)
+                    if sample_date else "نامشخص"
+                )
+                print(
+                    f"نمونه جهان {sample_no}: امتیاز={sample.get('trend_score', 0)}، "
+                    f"سن خبر (ساعت)={age_hours}، "
+                    f"متن توضیح={len(sample.get('description', '') or '')} نویسه، "
+                    f"تصویر={'دارد' if sample.get('image_url') else 'ندارد'}"
+                )
+                print(f"  تیتر: {(sample.get('title', '') or '')[:220]}")
+                print(f"  فید: {sample.get('feed_source', 'نامشخص')} | ناشر: {sample.get('source', 'نامشخص')}")
+                print(f"  دلایل امتیاز: {'، '.join(sample.get('trend_reasons', []))}")
 
     selected = []
 
