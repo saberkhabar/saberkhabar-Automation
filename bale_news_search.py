@@ -503,32 +503,32 @@ def get_news_data(item):
 def clean_article_body(text):
     """Remove webpage furniture and duplicated metadata while preserving article paragraphs."""
     text = html.unescape(str(text or ""))
-    text = re.sub(r"https?://\\S+", " ", text)
+    text = re.sub(r"https?://\S+", " ", text)
     lines = []
     patterns = (
-        r"^\\s*(کد|شناسه)\\s*(خبر|مطلب|گزارش)\\s*[:：#-]?.*$",
-        r"^\\s*(تعداد\\s*)?بازدید(ها)?\\s*[:：#-]?.*$",
-        r"^\\s*(منبع|خبرنگار|گزارشگر|دسته.?بندی|گروه خبری)\\s*[:：#-].*$",
-        r"^\\s*(کپی\\s*لینک|اشتراک.?گذاری|گزارش\\s*خطا|چاپ|ارسال به دیگران)\\s*$",
-        r"^\\s*(اخبار\\s*مرتبط|مطالب\\s*مرتبط|بیشتر\\s*بخوانید|پیشنهاد سردبیر)\\s*$",
-        r"^\\s*(تبلیغات|آگهی|خبرهای مرتبط)\\s*$",
-        r"^\\s*(صفحه اصلی|خانه|اخبار|سیاسی|اقتصادی|ورزشی|استانها|چندرسانه ای)\\s*$",
-        r"^\\s*\\d{1,2}\\s+(فروردین|اردیبهشت|خرداد|تیر|مرداد|شهریور|مهر|آبان|آذر|دی|بهمن|اسفند)\\s+\\d{4}.*$",
+        r"^\s*(کد|شناسه)\s*(خبر|مطلب|گزارش)\s*[:：#-]?.*$",
+        r"^\s*(تعداد\s*)?بازدید(ها)?\s*[:：#-]?.*$",
+        r"^\s*(منبع|خبرنگار|گزارشگر|دسته.?بندی|گروه خبری)\s*[:：#-].*$",
+        r"^\s*(کپی\s*لینک|اشتراک.?گذاری|گزارش\s*خطا|چاپ|ارسال به دیگران)\s*$",
+        r"^\s*(اخبار\s*مرتبط|مطالب\s*مرتبط|بیشتر\s*بخوانید|پیشنهاد سردبیر)\s*$",
+        r"^\s*(تبلیغات|آگهی|خبرهای مرتبط)\s*$",
+        r"^\s*(صفحه اصلی|خانه|اخبار|سیاسی|اقتصادی|ورزشی|استانها|چندرسانه ای)\s*$",
+        r"^\s*\d{1,2}\s+(فروردین|اردیبهشت|خرداد|تیر|مرداد|شهریور|مهر|آبان|آذر|دی|بهمن|اسفند)\s+\d{4}.*$",
     )
-    for raw in re.split(r"[\\r\\n]+", text):
-        line = re.sub(r"\\s+", " ", raw).strip(" \\t|•")
+    for raw in re.split(r"[\r\n]+", text):
+        line = re.sub(r"\s+", " ", raw).strip(" \t|•")
         if not line or len(line) < 3:
             continue
         if any(re.match(p, line, flags=re.IGNORECASE) for p in patterns):
             continue
-        if re.fullmatch(r"[\\d\\s|:/._-]{1,30}", line):
+        if re.fullmatch(r"[\d\s|:/._-]{1,30}", line):
             continue
         if line.lower() in {"home", "menu", "search", "login", "register", "share", "subscribe"}:
             continue
         if line in lines[-3:]:
             continue
         lines.append(line)
-    return "\\n\\n".join(lines).strip()
+    return "\n\n".join(lines).strip()
 
 
 def extract_full_article(news):
@@ -582,9 +582,9 @@ def extract_full_article(news):
                     for p in node.select("p")
                     if len(p.get_text(" ", strip=True)) > 35
                 ]
-                body = "\\n\\n".join(paragraphs)
+                body = "\n\n".join(paragraphs)
                 if len(body) < 250:
-                    body = "\\n\\n".join(
+                    body = "\n\n".join(
                         line.strip() for line in node.stripped_strings if len(line.strip()) > 35
                     )
                 if len(body) > 250:
