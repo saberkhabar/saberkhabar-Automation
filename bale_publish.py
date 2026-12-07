@@ -4,6 +4,7 @@ import json
 import hashlib
 import time
 import html
+from datetime import date, datetime
 import requests
 from difflib import SequenceMatcher
 
@@ -69,6 +70,13 @@ def save_topic_state(topics):
 
 
 
+def json_safe_default(value):
+    """Convert date/time values from RSS extraction into JSON-safe ISO strings."""
+    if isinstance(value, (datetime, date)):
+        return value.isoformat()
+    raise TypeError(f"Object of type {type(value).__name__} is not JSON serializable")
+
+
 def load_json_list(path):
     try:
         with open(path, "r", encoding="utf-8") as f:
@@ -91,7 +99,7 @@ def queue_for_review(news, news_id):
     short_id = news_id[:16]
     pending.append({"news_id": news_id, "short_id": short_id, "news": news})
     with open(PENDING_REVIEW_FILE, "w", encoding="utf-8") as f:
-        json.dump(pending[-200:], f, ensure_ascii=False, indent=2)
+        json.dump(pending[-200:], f, ensure_ascii=False, indent=2, default=json_safe_default)
 
     keyboard = {"inline_keyboard": [[
         {"text": "✅ تأیید انتشار", "callback_data": "a:" + short_id},
@@ -106,7 +114,7 @@ def queue_for_review(news, news_id):
     if not result.get("ok"):
         pending = [item for item in pending if item.get("news_id") != news_id]
         with open(PENDING_REVIEW_FILE, "w", encoding="utf-8") as f:
-            json.dump(pending, f, ensure_ascii=False, indent=2)
+            json.dump(pending, f, ensure_ascii=False, indent=2, default=json_safe_default)
         raise RuntimeError(f"ارسال پیش‌نمایش برای تأیید ناموفق بود: {result}")
     print("خبر برای تأیید مدیر ارسال شد:", news.get("title", ""))
     return True
