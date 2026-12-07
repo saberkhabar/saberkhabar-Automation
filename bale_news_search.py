@@ -17,11 +17,11 @@ from urllib.parse import urlparse, parse_qs, urljoin, quote_plus
 
 
 # =====================================================
-# نسخه 58 - تفکیک خبرهای واقعی دانشگاهی و علمی از سخنرانی و بسته‌های خبری کم‌ارزش
+# نسخه 59 - پالایش دقیق‌تر بسته‌های خبری، حفظ خبرهای کوتاه مهم و بهبود کیفیت متن فارسی
 # انتشار خودکار غیرفعال است.
 # =====================================================
 
-VERSION = 58
+VERSION = 59
 DAYS_BACK = 2
 MAX_ITEMS_PER_RSS = 8
 MAX_ITEMS_PER_BING = 5
@@ -1861,7 +1861,13 @@ def rank_and_select_news(news_list):
             "تازه‌ترین رویدادهای استان",
             "مروری بر مهم‌ترین اخبار امروز",
             "مهم‌ترین رویدادهای امروز استان",
-            "اخبار امروز استان در یک نگاه"
+            "اخبار امروز استان در یک نگاه",
+            "این خلاصه ای از داستان هایی است که",
+            "خلاصه ای از داستان هایی است که",
+            "اخبار آلمان:",
+            "داستان هایی است که در آلمان",
+            "مروری بر رویدادهای روز",
+            "خبرهای مهم امروز در یک نگاه"
         )
         # برای پوشش تفاوت نیم‌فاصله، حروف عربی/فارسی و نشانه‌گذاری،
         # تطبیق فیلترها روی متن نرمال‌شده انجام می‌شود.
@@ -1922,8 +1928,15 @@ def rank_and_select_news(news_list):
             (item.get("title") or "") + " " + description
         )
         urgent = any(normalize_text(marker) in title_and_body for marker in urgent_markers)
-        minimum_description = 120 if item.get("trend_region") != "جهان" else 100
-        if len(description) < minimum_description and not urgent:
+        # لید کوتاهِ کامل نیز می‌تواند خبر مهمی باشد؛ حداقل طول کاهش یافته
+        # و خبرهای دارای نشانه رویداد مشخص با معیار محتوایی بررسی می‌شوند.
+        minimum_description = 75 if item.get("trend_region") != "جهان" else 65
+        has_news_signal = any(normalize_text(marker) in title_and_body for marker in (
+            "تصویب", "لغو", "اعلام شد", "آغاز شد", "درگذشت", "بازداشت",
+            "زلزله", "سیل", "هشدار", "تعطیلی", "قطعی", "افزایش", "کاهش",
+            "کشف", "پرتاب", "انتخاب شد", "برنده شد", "امضا شد", "حمله"
+        ))
+        if len(description) < minimum_description and not urgent and not (has_news_signal and len(description) >= 45):
             excluded_short_text += 1
             continue
         if item.get("trend_score", 0) < required_score(item):
