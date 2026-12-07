@@ -234,9 +234,9 @@ def make_caption(news):
     description = trim_at_sentence(description, 650)
 
     # اگر لید RSS همان تیتر را دوباره تکرار کرده باشد، فقط یک‌بار نمایش داده شود.
-    first_line = re.split(r"(?<=[.!?؟۔])\\s+|\\n+", description, maxsplit=1)[0].strip()
-    if first_line and SequenceMatcher(None, re.sub(r"\\W+", "", first_line.lower()), re.sub(r"\\W+", "", title.lower())).ratio() >= 0.82:
-        description = description[len(first_line):].lstrip(" \\n:؛،-")
+    first_line = re.split(r"(?<=[.!?؟۔])\s+|\n+", description, maxsplit=1)[0].strip()
+    if first_line and SequenceMatcher(None, re.sub(r"\W+", "", first_line.lower()), re.sub(r"\\W+", "", title.lower())).ratio() >= 0.82:
+        description = description[len(first_line):].lstrip(" \n:؛،-")
 
     # لینک کانال زیر هر خبر درج نمی‌شود تا متن خبر تمیز و مستقل بماند.
     def build_caption(body):
@@ -370,7 +370,7 @@ def main():
             if (
                 not translated_title or not translated_body
                 or needs_translation(translated_title + " " + translated_body)
-                or len(re.findall(r"[\\u0600-\\u06FF]", translated_body)) < 45
+                or len(re.findall(r"[\u0600-\u06FF]", translated_body)) < 45
             ):
                 print("خبر به دلیل ناموفق‌بودن یا ناقص‌بودن ترجمه رد شد:", title_text)
                 continue
