@@ -4,7 +4,12 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: "انتشار واقعی در کانال (در حالت عادی خاموش بماند)"
+        description: "این گزینه دیگر انتشار مستقیم انجام نمی‌دهد؛ برای سازگاری خاموش بماند"
+        required: true
+        type: boolean
+        default: false
+      review:
+        description: "ارسال پیش‌نمایش خبرها برای تأیید مدیر در بله"
         required: true
         type: boolean
         default: false
@@ -35,14 +40,16 @@ jobs:
       - name: Run publisher
         env:
           BALE_TOKEN: ${{ secrets.BALE_TOKEN }}
-          PUBLISH_ENABLED: ${{ inputs.publish }}
+          PUBLISH_ENABLED: "false"
+          REVIEW_ENABLED: ${{ inputs.review }}
+          BALE_ADMIN_CHAT_ID: ${{ secrets.BALE_ADMIN_CHAT_ID }}
         run: python bale_publish.py
 
       - name: Save sent news history
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add sent_news.json sent_topics.json
+          git add sent_news.json sent_topics.json pending_news.json reviewed_news.json
           if ! git diff --cached --quiet; then
             git commit -m "Save published news history"
             git push
