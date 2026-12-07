@@ -233,6 +233,11 @@ def make_caption(news):
     title = trim_at_sentence(title, 180)
     description = trim_at_sentence(description, 650)
 
+    # اگر لید RSS همان تیتر را دوباره تکرار کرده باشد، فقط یک‌بار نمایش داده شود.
+    first_line = re.split(r"(?<=[.!?؟۔])\\s+|\\n+", description, maxsplit=1)[0].strip()
+    if first_line and SequenceMatcher(None, re.sub(r"\\W+", "", first_line.lower()), re.sub(r"\\W+", "", title.lower())).ratio() >= 0.82:
+        description = description[len(first_line):].lstrip(" \\n:؛،-")
+
     # لینک کانال زیر هر خبر درج نمی‌شود تا متن خبر تمیز و مستقل بماند.
     def build_caption(body):
         result = f"📢 <b>{html.escape(title)}</b>"
@@ -362,10 +367,18 @@ def main():
             translated_title = translate_long_text(title_text)
             translated_body = translate_long_text(body_text)
 
-            if needs_translation(translated_title + " " + translated_body):
-                print("خبر به دلیل ناموفق‌بودن ترجمه کامل رد شد:", title_text)
+            if (
+                not translated_title or not translated_body
+                or needs_translation(translated_title + " " + translated_body)
+                or len(re.findall(r"[\\u0600-\\u06FF]", translated_body)) < 45
+            ):
+                print("خبر به دلیل ناموفق‌بودن یا ناقص‌بودن ترجمه رد شد:", title_text)
                 continue
 
+            # اصلاح چند برگردان تحت‌اللفظی شناخته‌شده در متن‌های خبری.
+            translated_title = translated_title.replace("سوخت ابولا", "شیوع ابولا")
+            translated_body = translated_body.replace("سوخت ابولا", "شیوع ابولا")
+            translated_body = translated_body.replace("سوخت نیازهای بشردوستانه", "افزایش نیازهای بشردوستانه")
             news["title"] = translated_title
             news["description"] = translated_body
             title_text = translated_title
@@ -375,12 +388,16 @@ def main():
         # خلاصه یک‌جمله‌ایِ کامل هم می‌تواند پذیرفته شود؛
         # متن‌های خیلی کوتاه و تکه‌تیترهای فاقد توضیح همچنان رد می‌شوند.
         persian_chars = len(re.findall(r"[\u0600-\u06FF]", body_text))
-        minimum_body_length = 150
+        minimum_body_length = 100
         sentence_count = len(re.findall(r"[.!?؟۔]+", body_text))
+        urgent_or_material = any(term in (title_text + " " + body_text) for term in (
+            "فوری", "زلزله", "سیل", "هشدار", "تعطیلی", "قطعی", "تصویب",
+            "لغو", "درگذشت", "بازداشت", "افزایش", "کاهش", "کشف", "امضا شد"
+        ))
         if (
-            len(body_text.strip()) < minimum_body_length
-            or persian_chars < 70
-            or sentence_count < 1
+            (len(body_text.strip()) < minimum_body_length and not (urgent_or_material and len(body_text.strip()) >= 65))
+            or persian_chars < 45
+            or (sentence_count < 1 and len(body_text.strip()) < 180)
         ):
             print(
                 f"خبر به دلیل ناکافی‌بودن متن "
