@@ -17,11 +17,11 @@ from urllib.parse import urlparse, parse_qs, urljoin, quote_plus
 
 
 # =====================================================
-# نسخه 54 - پالایش خبرهای تشریفاتی و حداقل کیفیت متن
+# نسخه 55 - پالایش مناسبت‌محور و توازن بهتر خبرهای ایران و جهان
 # انتشار خودکار غیرفعال است.
 # =====================================================
 
-VERSION = 54
+VERSION = 55
 DAYS_BACK = 2
 MAX_ITEMS_PER_RSS = 8
 MAX_ITEMS_PER_BING = 5
@@ -1837,7 +1837,18 @@ def rank_and_select_news(news_list):
             "پایش ماهانه کیفیت", "تداوم پایش‌های منظم",
             "با هدف شناسایی تغییرات کیفی",
             "زمینه‌ساز اشتغال پایدار", "زمینه ساز اشتغال پایدار",
-            "پاسخ‌گویی به نیازهای بازار کار"
+            "پاسخ‌گویی به نیازهای بازار کار",
+            # پیام‌ها و گزارش‌های مناسبتیِ فاقد رویداد خبری مستقل
+            "روز دانشجو را گرامی", "گرامیداشت روز دانشجو",
+            "گرامیداشت روز معلم", "گرامیداشت روز خبرنگار",
+            "گرامیداشت روز ملی", "پیام وزیر علوم به مناسبت",
+            "پیام رئیس دانشگاه به مناسبت", "پیام رئیس‌جمهور به مناسبت",
+            "پیام استاندار به مناسبت", "پیام مدیرکل به مناسبت",
+            "دانشجوی مطالبه‌گر و مسئولیت‌پذیر",
+            "دانشجویان مطالبه‌گر و مسئولیت‌پذیر",
+            "روز دانشجو؛", "روز دانشجو:",
+            "بزرگداشت روز دانشجو", "آیین بزرگداشت روز دانشجو",
+            "مراسم گرامیداشت روز دانشجو"
         )
         if any(marker in title_text for marker in routine_local_markers):
             score = max(0, score - 22)
@@ -1867,7 +1878,8 @@ def rank_and_select_news(news_list):
     # کمی پایین‌تر آوردن حدنصاب ایران کمک می‌کند خبرهای مهم داخلی
     # صرفاً به‌خاطر توضیح کوتاه‌تر RSS از رقابت حذف نشوند.
     minimum_score_iran = 42
-    minimum_score_world = 42
+    # برای جبران لیدهای RSS کوتاه‌ترِ رسانه‌های بین‌المللی، حدنصاب جهان کمی پایین‌تر است.
+    minimum_score_world = 38
 
     def required_score(item):
         if item.get("trend_region") == "جهان":
@@ -1894,7 +1906,8 @@ def rank_and_select_news(news_list):
             (item.get("title") or "") + " " + description
         )
         urgent = any(normalize_text(marker) in title_and_body for marker in urgent_markers)
-        if len(description) < 120 and not urgent:
+        minimum_description = 120 if item.get("trend_region") != "جهان" else 100
+        if len(description) < minimum_description and not urgent:
             excluded_short_text += 1
             continue
         if item.get("trend_score", 0) < required_score(item):
@@ -1959,9 +1972,10 @@ def rank_and_select_news(news_list):
             if added >= limit:
                 break
 
-    # اولویت با توازن ایران و جهان و تنوع ناشر است.
-    add_region("ایران", 5)
+    # ابتدا برای هر دو منطقه سهمیه مستقل در نظر گرفته می‌شود؛
+    # خبرهای جهان زودتر انتخاب می‌شوند تا در پرشدن سهمیه کل زیر سایه خبرهای داخلی نمانند.
     add_region("جهان", 5)
+    add_region("ایران", 5)
 
     # اگر سهمیه منطقه‌ای تکمیل نشد، فقط از ناشران متنوع و خبرهای واجد حدنصاب پر می‌شود.
     for item in eligible:
@@ -1976,8 +1990,11 @@ def rank_and_select_news(news_list):
         selected.append(item)
         publisher_counts[key] = publisher_counts.get(key, 0) + 1
 
+    selected_iran = sum(1 for item in selected if item.get("trend_region") == "ایران")
+    selected_world = sum(1 for item in selected if item.get("trend_region") == "جهان")
+    print(f"توازن انتخاب: ایران={selected_iran}، جهان={selected_world}")
     print("تنوع ناشران منتخب بر اساس دامنه:", len(publisher_counts), "ناشر واقعی")
-    print("سقف انتخاب: ناشر خارجی 1 خبر؛ ناشر ایرانی 2 خبر؛ متن کوتاه و محتوای تشریفاتی فیلتر شد.")
+    print("سقف انتخاب: ناشر خارجی 1 خبر؛ ناشر ایرانی 2 خبر؛ سهمیه جهان پیش از ایران بررسی می‌شود.")
     for publisher, count in sorted(publisher_counts.items()):
         print(f"  ناشر {publisher}: {count} خبر")
     return selected[:MAX_FINAL_NEWS]
@@ -2009,7 +2026,7 @@ def write_github_summary(news_list):
         f"تعداد منتخب ایران: {sum(1 for n in news_list if n.get('trend_region') == 'ایران')}",
         f"تعداد منتخب جهان: {sum(1 for n in news_list if n.get('trend_region') == 'جهان')}",
         "",
-        "هدف انتخاب: حداکثر ۵ خبر ایران + حداکثر ۵ خبر جهان + خبرهای برتر باقی‌مانده؛ سقف کل ۱۵ خبر، ناشر خارجی ۱ خبر و ناشر ایرانی ۲ خبر. متن‌های زیر ۱۲۰ نویسه و خبرهای تشریفاتی حذف می‌شوند، مگر هشدارهای فوری.",
+        "هدف انتخاب: حداکثر ۵ خبر جهان + حداکثر ۵ خبر ایران + خبرهای برتر باقی‌مانده؛ سقف کل ۱۵ خبر، ناشر خارجی ۱ خبر و ناشر ایرانی ۲ خبر. متن‌های کوتاه و پیام‌های مناسبتیِ غیرخبری حذف می‌شوند، مگر هشدارهای فوری.",
         "",
         "**تنوع ناشران واقعی:**",
         *[f"- {publisher}: {count} خبر" for publisher, count in sorted({key: sum(1 for n in news_list if publisher_domain(n) == key) for key in set(publisher_domain(n) for n in news_list)}.items())],
