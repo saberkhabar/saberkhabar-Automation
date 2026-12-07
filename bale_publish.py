@@ -133,7 +133,7 @@ def is_same_topic(title, old_title):
     similarity = SequenceMatcher(
         None, " ".join(sorted(new_words)), " ".join(sorted(old_words))
     ).ratio()
-    return overlap >= 0.60 or similarity >= 0.76
+    return overlap >= 0.48 or similarity >= 0.76
 
 
 def is_topic_already_sent(title, topics):
@@ -307,6 +307,10 @@ def is_roundup_or_multi_story(title, body):
         "news roundup", "weekly roundup",
         "here are the top stories", "here's what you need to know",
         "what you need to know", "in case you missed it",
+        "morning news brief", "news brief", "daily news brief",
+        "liveblog", "live blog", "live updates", "as it happened",
+        "minute by minute", "rolling coverage", "live coverage",
+        "mideast live", "middle east live", "breaking live",
         "این خلاصه ای از داستان هایی است که",
         "خلاصه ای از داستان هایی است که",
         "داستان هایی است که در آلمان"
@@ -380,6 +384,11 @@ def main():
             news["image_url"] = ""
         title_text = news.get("title", "") or ""
         body_text = news.get("description", "") or ""
+
+        # گزارش زنده و بولتن‌های چندخبره، خبر مستقل محسوب نمی‌شوند.
+        if is_roundup_or_multi_story(title_text, body_text):
+            print("خبر زنده/بولتن چندموضوعی در مرحله انتخاب رد شد:", title_text)
+            continue
 
         # ترجمه متن انگلیسی باید پیش از سنجش تعداد نویسه‌های فارسی انجام شود.
         # نسخه‌های قبلی، متن کامل انگلیسی را به‌اشتباه به‌دلیل فارسی‌نبودن رد می‌کردند.
