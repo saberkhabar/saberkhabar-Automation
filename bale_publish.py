@@ -235,7 +235,7 @@ def make_caption(news):
 
     # اگر لید RSS همان تیتر را دوباره تکرار کرده باشد، فقط یک‌بار نمایش داده شود.
     first_line = re.split(r"(?<=[.!?؟۔])\s+|\n+", description, maxsplit=1)[0].strip()
-    if first_line and SequenceMatcher(None, re.sub(r"\W+", "", first_line.lower()), re.sub(r"\\W+", "", title.lower())).ratio() >= 0.82:
+    if first_line and SequenceMatcher(None, re.sub(r"\W+", "", first_line.lower()), re.sub(r"\W+", "", title.lower())).ratio() >= 0.82:
         description = description[len(first_line):].lstrip(" \n:؛،-")
 
     # لینک کانال زیر هر خبر درج نمی‌شود تا متن خبر تمیز و مستقل بماند.
