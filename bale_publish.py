@@ -254,6 +254,7 @@ def make_caption(news):
 
     return caption
 
+
 def send_news(news):
     caption = make_caption(news)
     image_url = news.get("image_url", "")
@@ -371,20 +372,18 @@ def main():
             body_text = translated_body
             print("ترجمه فارسی خبر خارجی انجام شد.")
 
-        # خلاصه کوتاه اما چندجمله‌ایِ خبر مهم می‌تواند در پیش‌نمایش بماند؛
-        # متن تک‌جمله‌ای یا بسیار کوتاه همچنان رد می‌شود.
+        # خلاصه یک‌جمله‌ایِ کامل هم می‌تواند پذیرفته شود؛
+        # متن‌های خیلی کوتاه و تکه‌تیترهای فاقد توضیح همچنان رد می‌شوند.
         persian_chars = len(re.findall(r"[\u0600-\u06FF]", body_text))
-        minimum_body_length = 160
-        if is_international_source(news.get("feed_source") or news.get("source", "")):
-            minimum_body_length = 180
+        minimum_body_length = 150
         sentence_count = len(re.findall(r"[.!?؟۔]+", body_text))
         if (
             len(body_text.strip()) < minimum_body_length
             or persian_chars < 70
-            or sentence_count < 2
+            or sentence_count < 1
         ):
             print(
-                f"خبر به دلیل ناکافی‌بودن متن رد شد "
+                f"خبر به دلیل ناکافی‌بودن متن "
                 f"(طول={len(body_text.strip())}، جمله={sentence_count}):",
                 title_text
             )
