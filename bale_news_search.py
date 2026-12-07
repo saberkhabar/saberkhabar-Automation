@@ -1875,7 +1875,7 @@ def rank_and_select_news(news_list):
     def publisher_key(item):
         # source معمولاً نام ناشر واقعی در RSS است؛ feed_source فقط جایگزین است.
         value = (item.get("source") or item.get("feed_source") or "ناشناخته").strip()
-        value = re.sub(r"\\s*[-|–—]\\s*(فید مستقیم|جست.?وجوی خبری|آمریکا|بریتانیا|اروپا|آلمان|فرانسه)$", "", value, flags=re.I)
+        value = re.sub(r"\s*[-|–—]\s*(فید مستقیم|جست.?وجوی خبری|آمریکا|بریتانیا|اروپا|آلمان|فرانسه)$", "", value, flags=re.I)
         return normalize_text(value) or "ناشناخته"
 
     def add_region(region, limit):
