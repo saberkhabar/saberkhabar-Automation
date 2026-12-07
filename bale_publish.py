@@ -651,8 +651,10 @@ def main():
 
     if published_count:
         print(f"انتشار {published_count} خبر جدید تمام شد.")
+    elif dry_run_count and os.environ.get("REVIEW_ENABLED", "false").lower() == "true":
+        print(f"{dry_run_count} خبر برای بررسی و تأیید مدیر در بله ارسال شد؛ هیچ خبری بدون تأیید در کانال منتشر نشد.")
     elif dry_run_count:
-        print(f"پیش‌نمایش {dry_run_count} خبر آماده شد؛ هیچ خبری ارسال یا به‌عنوان منتشرشده ثبت نشد.")
+        print(f"پیش‌نمایش {dry_run_count} خبر آماده شد؛ هیچ خبری به کانال ارسال یا به‌عنوان منتشرشده ثبت نشد.")
     else:
         print("خبر جدیدی برای انتشار وجود ندارد.")
 
