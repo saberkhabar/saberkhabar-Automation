@@ -17,11 +17,11 @@ from urllib.parse import urlparse, parse_qs, urljoin, quote_plus
 
 
 # =====================================================
-# نسخه 51 - گسترش منابع ایران و افزودن مسیر دوم ترجمه
+# نسخه 52 - تشخیص ناشر واقعی و اولویت‌دهی به خبرهای رویدادی
 # انتشار خودکار غیرفعال است.
 # =====================================================
 
-VERSION = 51
+VERSION = 52
 DAYS_BACK = 2
 MAX_ITEMS_PER_RSS = 8
 MAX_ITEMS_PER_BING = 5
@@ -1774,6 +1774,21 @@ def score_news_attention(news, corroborating_sources=1):
     return min(100, score), reasons
 
 
+def publisher_domain(news):
+    """Return the publisher's registrable domain, not an image credit or author name."""
+    host = (urlparse((news.get("link") or "").strip()).hostname or "").lower()
+    if host.startswith("www."):
+        host = host[4:]
+    if host and host != "news.google.com":
+        parts = host.split(".")
+        if len(parts) >= 3 and ".".join(parts[-2:]) in {"co.uk", "com.au", "co.jp", "com.br", "co.in"}:
+            return ".".join(parts[-3:])
+        return ".".join(parts[-2:]) if len(parts) >= 2 else host
+    value = (news.get("feed_source") or news.get("source") or "ناشناخته").strip()
+    value = re.sub(r"\s*[-|–—]\s*(فید مستقیم|جست.?وجوی خبری|آمریکا|بریتانیا|اروپا|آلمان|فرانسه)$", "", value, flags=re.I)
+    return normalize_text(value) or "ناشناخته"
+
+
 def rank_and_select_news(news_list):
     ranked = []
     for news in news_list:
@@ -1801,7 +1816,9 @@ def rank_and_select_news(news_list):
             "مراسم تجلیل", "آیین تجلیل", "نشست هم اندیشی",
             "نشست هم‌اندیشی", "برنامه های شبکه", "برنامه‌های شبکه",
             "مانور زلزله", "مانور ایمنی", "معرفی کتاب",
-            "کتاب «", "کتاب \"", "تدوین کتاب", "منتشر شد"
+            "کتاب «", "کتاب \"", "تدوین کتاب", "منتشر شد",
+            "پادکست", "گفتگو با کارشناس", "گفت‌وگو با کارشناس",
+            "مصاحبه اختصاصی", "تحلیل هفتگی", "مرور هفتگی"
         )
         if any(marker in title_text for marker in routine_local_markers):
             score = max(0, score - 22)
@@ -1873,10 +1890,7 @@ def rank_and_select_news(news_list):
     publisher_counts = {}
 
     def publisher_key(item):
-        # source معمولاً نام ناشر واقعی در RSS است؛ feed_source فقط جایگزین است.
-        value = (item.get("source") or item.get("feed_source") or "ناشناخته").strip()
-        value = re.sub(r"\s*[-|–—]\s*(فید مستقیم|جست.?وجوی خبری|آمریکا|بریتانیا|اروپا|آلمان|فرانسه)$", "", value, flags=re.I)
-        return normalize_text(value) or "ناشناخته"
+        return publisher_domain(item)
 
     def add_region(region, limit):
         added = 0
@@ -1909,8 +1923,10 @@ def rank_and_select_news(news_list):
         selected.append(item)
         publisher_counts[key] = publisher_counts.get(key, 0) + 1
 
-    print("تنوع ناشران منتخب:", len(publisher_counts), "ناشر")
-    print("سقف انتخاب از هر ناشر: 2 خبر")
+    print("تنوع ناشران منتخب بر اساس دامنه:", len(publisher_counts), "ناشر واقعی")
+    print("سقف انتخاب از هر ناشر واقعی: 2 خبر")
+    for publisher, count in sorted(publisher_counts.items()):
+        print(f"  ناشر {publisher}: {count} خبر")
     return selected[:MAX_FINAL_NEWS]
 
 
@@ -1940,7 +1956,10 @@ def write_github_summary(news_list):
         f"تعداد منتخب ایران: {sum(1 for n in news_list if n.get('trend_region') == 'ایران')}",
         f"تعداد منتخب جهان: {sum(1 for n in news_list if n.get('trend_region') == 'جهان')}",
         "",
-        "هدف انتخاب: حداکثر ۵ خبر ایران + حداکثر ۵ خبر جهان + خبرهای برتر باقی‌مانده؛ سقف کل ۱۵ خبر، حداکثر ۲ خبر از هر ناشر و فقط در صورت عبور از امتیاز حداقل.",
+        "هدف انتخاب: حداکثر ۵ خبر ایران + حداکثر ۵ خبر جهان + خبرهای برتر باقی‌مانده؛ سقف کل ۱۵ خبر و حداکثر ۲ خبر از هر دامنه ناشر واقعی.",
+        "",
+        "**تنوع ناشران واقعی:**",
+        *[f"- {publisher}: {count} خبر" for publisher, count in sorted({key: sum(1 for n in news_list if publisher_domain(n) == key) for key in set(publisher_domain(n) for n in news_list)}.items())],
         "",
         "انتشار خودکار غیرفعال است.",
         "",
