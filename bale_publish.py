@@ -7,7 +7,7 @@ import html
 import requests
 from difflib import SequenceMatcher
 
-from bale_news_search import search_news, extract_full_article, translate_to_persian, is_international_source, is_usable_image_url, classify_news_region
+from bale_news_search import search_news, extract_full_article, translate_to_persian, is_international_source, is_usable_image_url, classify_news_region, normalize_text
 
 TOKEN = os.environ.get("BALE_TOKEN")
 CHANNEL = "@nbzkhabar"
@@ -297,6 +297,26 @@ def send_news(news):
     print("خبر به‌صورت یک پست متنی ارسال شد:", news.get("title", ""))
 
 
+def is_roundup_or_multi_story(title, body):
+    combined = normalize_text((title or "") + " " + (body or ""))
+    markers = (
+        "اخبار آلمان:", "اخبار امروز:", "مروری بر اخبار",
+        "خلاصه اخبار روز", "بسته خبری", "بسته خبری روزانه",
+        "خبرهای روز در یک نگاه", "آنچه امروز گذشت",
+        "top stories", "morning briefing", "daily briefing",
+        "news roundup", "weekly roundup",
+        "here are the top stories", "here's what you need to know",
+        "what you need to know", "in case you missed it",
+        "این خلاصه ای از داستان هایی است که",
+        "خلاصه ای از داستان هایی است که",
+        "داستان هایی است که در آلمان"
+    )
+    if any(normalize_text(marker) in combined for marker in markers):
+        return True
+    bullet_lines = re.findall(r"(?m)^\\s*(?:[-•▪]|\\d+[.)])\\s+", body or "")
+    return len(bullet_lines) >= 2
+
+
 def main():
     print("در حال دریافت خبرها...")
 
@@ -384,6 +404,15 @@ def main():
             title_text = translated_title
             body_text = translated_body
             print("ترجمه فارسی خبر خارجی انجام شد.")
+
+        # بسته‌های مروری و چندخبره حتی اگر ترجمه شده باشند، منتشر نمی‌شوند.
+        if is_roundup_or_multi_story(title_text, body_text):
+            print("خبر به دلیل بسته‌ای/چندموضوعی بودن رد شد:", title_text)
+            continue
+
+        if needs_translation(title_text + " " + body_text):
+            print("خبر به دلیل باقی‌ماندن متن انگلیسی رد شد:", title_text)
+            continue
 
         # خلاصه یک‌جمله‌ایِ کامل هم می‌تواند پذیرفته شود؛
         # متن‌های خیلی کوتاه و تکه‌تیترهای فاقد توضیح همچنان رد می‌شوند.
