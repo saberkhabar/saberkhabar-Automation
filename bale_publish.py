@@ -349,6 +349,18 @@ def has_suspicious_entity_role_claim(title, body=""):
         return True
     return False
 
+def has_suspicious_translation(title, body=""):
+    """Reject obvious machine-translation fragments instead of exposing them to readers."""
+    text = normalize_text((title or "") + " " + (body or ""))
+    bad_patterns = (
+        r"در پست هرمز شد",
+        r"در پست [\w]+ شد",
+        r"پس از اینکه .{0,35} در پست .{0,35} شد",
+        r"اوضاع ممکن است سخت تر شود و از این رو",
+    )
+    return any(re.search(pattern, text) for pattern in bad_patterns)
+
+
 def is_low_value_press_release(title, body):
     combined = normalize_text((title or "") + " " + (body or ""))
     markers = (
@@ -361,6 +373,12 @@ def is_low_value_press_release(title, body):
         "در کنار پویایی علمی و ارتقای دانش",
         "دانشگاه از مهم‌ترین نهادهای تربیت‌کننده نیروی انسانی",
         "دانشگاه از مهمترین نهادهای تربیت کننده نیروی انسانی",
+        "دانشگاه ها باید با قدرت مسیر پیشرفت علمی کشور را طی کنند",
+        "دانشگاه ها باید با قدرت مسیر پیشرفت علمی کشور را طی کنند",
+        "رسانه ها نقش موثری در آگاهی بخشی دارند",
+        "رسانه ها نقش مؤثری در آگاهی بخشی دارند",
+        "خواهان حمایت جدی مسئولان از مراکز علمی",
+        "تداوم حرکت کشور در عرصه تولید علم و فناوری",
         "دانشجویان و دفاع مقدس سوم",
         "فناوری هسته‌ای به پیشران پیشرفت کشور تبدیل شده است",
         "فناوری هسته ای به پیشران پیشرفت کشور تبدیل شده است",
@@ -533,6 +551,15 @@ def main():
 
         if has_suspicious_entity_role_claim(title_text, body_text):
             print("خبر ترجمه‌شده به دلیل ناسازگاری شناخته‌شده میان نام و سمت شخص رد شد:", title_text)
+            continue
+
+        if has_suspicious_translation(title_text, body_text):
+            print("خبر به دلیل وجود عبارت نامفهوم در ترجمه رد شد:", title_text)
+            continue
+
+        # پس از ترجمه، تیترهای زبان‌های مختلف با تاریخچه موضوعی فارسی هم مقایسه می‌شوند.
+        if is_topic_already_sent(title_text, topic_history):
+            print("خبر تکراری پس از ترجمه و از نظر موضوعی رد شد:", title_text)
             continue
 
         if needs_translation(title_text + " " + body_text):
