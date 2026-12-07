@@ -17,11 +17,11 @@ from urllib.parse import urlparse, parse_qs, urljoin, quote_plus
 
 
 # =====================================================
-# نسخه 53 - تنوع سخت‌گیرانه ناشران خارجی و حذف محتوای غیرخبری
+# نسخه 54 - پالایش خبرهای تشریفاتی و حداقل کیفیت متن
 # انتشار خودکار غیرفعال است.
 # =====================================================
 
-VERSION = 53
+VERSION = 54
 DAYS_BACK = 2
 MAX_ITEMS_PER_RSS = 8
 MAX_ITEMS_PER_BING = 5
@@ -1830,7 +1830,14 @@ def rank_and_select_news(news_list):
             "podcast", "book review", "new book",
             "author interview", "expert interview",
             "weekly review", "weekly analysis",
-            "in conversation with"
+            "in conversation with",
+            # متن‌های روابط عمومی و گزارش‌های توصیفیِ فاقد رویداد خبری مشخص
+            "جریان زندگی در حریم", "فراتر از فضای آموزشی",
+            "کارگاهی بزرگ برای ساختن هویت",
+            "پایش ماهانه کیفیت", "تداوم پایش‌های منظم",
+            "با هدف شناسایی تغییرات کیفی",
+            "زمینه‌ساز اشتغال پایدار", "زمینه ساز اشتغال پایدار",
+            "پاسخ‌گویی به نیازهای بازار کار"
         )
         if any(marker in title_text for marker in routine_local_markers):
             score = max(0, score - 22)
@@ -1867,11 +1874,37 @@ def rank_and_select_news(news_list):
             return minimum_score_world
         return minimum_score_iran
 
-    eligible = [
-        item for item in ranked
-        if item.get("trend_score", 0) >= required_score(item)
-        and not item.get("selection_excluded")
-    ]
+    # متن‌های بسیار کوتاه معمولاً فقط لید RSS هستند و برای پیش‌نمایش خبر کامل کافی نیستند.
+    # استثنا: هشدارها و رویدادهای فوری حتی با توضیح کوتاه حفظ می‌شوند.
+    urgent_markers = (
+        "فوری", "زلزله", "سیل", "هشدار", "تعطیلی", "قطعی برق",
+        "قطعی آب", "آتش‌سوزی", "آتش سوزی", "انفجار", "تصادف",
+        "حمله", "مصدوم", "کشته", "فوت", "دلار", "ارز"
+    )
+
+    eligible = []
+    excluded_short_text = 0
+    excluded_non_news = 0
+    for item in ranked:
+        if item.get("selection_excluded"):
+            excluded_non_news += 1
+            continue
+        description = (item.get("description") or "").strip()
+        title_and_body = normalize_text(
+            (item.get("title") or "") + " " + description
+        )
+        urgent = any(normalize_text(marker) in title_and_body for marker in urgent_markers)
+        if len(description) < 120 and not urgent:
+            excluded_short_text += 1
+            continue
+        if item.get("trend_score", 0) < required_score(item):
+            continue
+        eligible.append(item)
+
+    print(
+        f"پالایش کیفیت: {excluded_non_news} محتوای غیرخبری/تشریفاتی و "
+        f"{excluded_short_text} متن کوتاه حذف شد."
+    )
 
     # عیب‌یابی: مشخص شود خبرهای خارجی در کدام مرحله از انتخاب حذف می‌شوند.
     for region in ("ایران", "جهان", "نامشخص"):
@@ -1944,7 +1977,7 @@ def rank_and_select_news(news_list):
         publisher_counts[key] = publisher_counts.get(key, 0) + 1
 
     print("تنوع ناشران منتخب بر اساس دامنه:", len(publisher_counts), "ناشر واقعی")
-    print("سقف انتخاب: ناشر خارجی 1 خبر؛ ناشر ایرانی 2 خبر")
+    print("سقف انتخاب: ناشر خارجی 1 خبر؛ ناشر ایرانی 2 خبر؛ متن کوتاه و محتوای تشریفاتی فیلتر شد.")
     for publisher, count in sorted(publisher_counts.items()):
         print(f"  ناشر {publisher}: {count} خبر")
     return selected[:MAX_FINAL_NEWS]
@@ -1976,7 +2009,7 @@ def write_github_summary(news_list):
         f"تعداد منتخب ایران: {sum(1 for n in news_list if n.get('trend_region') == 'ایران')}",
         f"تعداد منتخب جهان: {sum(1 for n in news_list if n.get('trend_region') == 'جهان')}",
         "",
-        "هدف انتخاب: حداکثر ۵ خبر ایران + حداکثر ۵ خبر جهان + خبرهای برتر باقی‌مانده؛ سقف کل ۱۵ خبر، ناشر خارجی ۱ خبر و ناشر ایرانی ۲ خبر.",
+        "هدف انتخاب: حداکثر ۵ خبر ایران + حداکثر ۵ خبر جهان + خبرهای برتر باقی‌مانده؛ سقف کل ۱۵ خبر، ناشر خارجی ۱ خبر و ناشر ایرانی ۲ خبر. متن‌های زیر ۱۲۰ نویسه و خبرهای تشریفاتی حذف می‌شوند، مگر هشدارهای فوری.",
         "",
         "**تنوع ناشران واقعی:**",
         *[f"- {publisher}: {count} خبر" for publisher, count in sorted({key: sum(1 for n in news_list if publisher_domain(n) == key) for key in set(publisher_domain(n) for n in news_list)}.items())],
