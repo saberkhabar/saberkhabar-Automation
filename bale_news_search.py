@@ -17,11 +17,11 @@ from urllib.parse import urlparse, parse_qs, urljoin, quote_plus
 
 
 # =====================================================
-# نسخه 62 - حذف خبرهای تشریفاتیِ بدون اقدام و سخت‌گیری بیشتر در کیفیت
+# نسخه 63 - فیلتر موضع‌گیری‌های کلی بدون اقدام مشخص
 # انتشار خودکار غیرفعال است.
 # =====================================================
 
-VERSION = 62
+VERSION = 63
 DAYS_BACK = 2
 MAX_ITEMS_PER_RSS = 8
 MAX_ITEMS_PER_BING = 5
@@ -1789,6 +1789,31 @@ def publisher_domain(news):
     return normalize_text(value) or "ناشناخته"
 
 
+def is_generic_statement_without_action(title, description=""):
+    """فیلتر محافظه‌کارانه برای اظهارنظرهای کلی؛ خبرهای دارای تصمیم یا رویداد حفظ می‌شوند."""
+    text = normalize_text((title or "") + " " + (description or ""))
+    statement_markers = (
+        "تاکید کرد", "تاکید کردند", "تاکید می کند", "تاکید می کنند",
+        "اظهار داشت", "اظهار کرد", "گفت", "خواستار شد", "خواستار شدند",
+        "باید نقش", "باید تقویت شود", "ضرورت تقویت", "نقش آفرین باشند",
+        "پیام استاندار", "پیام رئیس", "پیام مدیرکل", "پیام فرماندار",
+        "دانشگاه باید", "دانشجویان باید", "مسئولیت پذیری دانشجویان",
+        "آینده کشور با", "آینده صنعت با", "در مسیر پیشرفت"
+    )
+    concrete_action_markers = (
+        "تصویب", "ابلاغ", "اجرا", "آغاز شد", "افتتاح شد", "لغو شد",
+        "استعفا", "برکنار", "بازداشت", "دستگیر", "محکوم شد",
+        "امضا شد", "توافق کرد", "توافقنامه", "تفاهم نامه",
+        "اختصاص یافت", "پرداخت شد", "توزیع شد", "راه اندازی شد",
+        "بهره برداری", "اعلام تعطیلی", "تعطیل شد", "هشدار داد",
+        "زلزله", "سیل", "آتش سوزی", "انفجار", "تصادف",
+        "کشته", "مصدوم", "نجات", "حمله", "انتخاب شد"
+    )
+    has_statement = any(normalize_text(x) in text for x in statement_markers)
+    has_action = any(normalize_text(x) in text for x in concrete_action_markers)
+    return has_statement and not has_action
+
+
 def rank_and_select_news(news_list):
     ranked = []
     for news in news_list:
@@ -1965,6 +1990,9 @@ def rank_and_select_news(news_list):
             excluded_non_news += 1
             continue
         description = (item.get("description") or "").strip()
+        if is_generic_statement_without_action(item.get("title", ""), description):
+            excluded_non_news += 1
+            continue
         title_and_body = normalize_text(
             (item.get("title") or "") + " " + description
         )
