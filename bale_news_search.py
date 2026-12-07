@@ -25,7 +25,7 @@ VERSION = 51
 DAYS_BACK = 2
 MAX_ITEMS_PER_RSS = 8
 MAX_ITEMS_PER_BING = 5
-MAX_FINAL_NEWS = 30
+MAX_FINAL_NEWS = 15
 HEADERS = {"User-Agent": "Mozilla/5.0"}
 
 HTTP_SESSION = requests.Session()
@@ -1824,8 +1824,10 @@ def rank_and_select_news(news_list):
 
     # حدنصاب ایران ثابت می‌ماند؛ برای خبرهای جهان، به‌دلیل کوتاه‌بودن معمول توضیحات RSS،
     # حدنصاب کمی پایین‌تر است اما با کلیدواژه‌های مشخص خبری کنترل می‌شود.
-    minimum_score_iran = 50
-    minimum_score_world = 48
+    # کمی پایین‌تر آوردن حدنصاب ایران کمک می‌کند خبرهای مهم داخلی
+    # صرفاً به‌خاطر توضیح کوتاه‌تر RSS از رقابت حذف نشوند.
+    minimum_score_iran = 42
+    minimum_score_world = 46
 
     def required_score(item):
         if item.get("trend_region") == "جهان":
@@ -1868,27 +1870,47 @@ def rank_and_select_news(news_list):
                 print(f"  دلایل امتیاز: {'، '.join(sample.get('trend_reasons', []))}")
 
     selected = []
+    publisher_counts = {}
+
+    def publisher_key(item):
+        # source معمولاً نام ناشر واقعی در RSS است؛ feed_source فقط جایگزین است.
+        value = (item.get("source") or item.get("feed_source") or "ناشناخته").strip()
+        value = re.sub(r"\\s*[-|–—]\\s*(فید مستقیم|جست.?وجوی خبری|آمریکا|بریتانیا|اروپا|آلمان|فرانسه)$", "", value, flags=re.I)
+        return normalize_text(value) or "ناشناخته"
 
     def add_region(region, limit):
         added = 0
         for item in eligible:
             if item.get("trend_region") != region or is_duplicate(item, selected):
                 continue
+            key = publisher_key(item)
+            # از سلطه یک رسانه بر خروجی جلوگیری می‌شود؛ حداکثر دو خبر از هر ناشر.
+            if publisher_counts.get(key, 0) >= 2:
+                continue
             selected.append(item)
+            publisher_counts[key] = publisher_counts.get(key, 0) + 1
             added += 1
             if added >= limit:
                 break
 
-    # ابتدا ۵ خبر ایران و ۵ خبر جهان؛ کمبود خبر واجد شرایط با خبر ضعیف جبران نمی‌شود.
+    # اولویت با توازن ایران و جهان و تنوع ناشر است.
     add_region("ایران", 5)
     add_region("جهان", 5)
 
+    # اگر سهمیه منطقه‌ای تکمیل نشد، فقط از ناشران متنوع و خبرهای واجد حدنصاب پر می‌شود.
     for item in eligible:
         if len(selected) >= MAX_FINAL_NEWS:
             break
-        if not is_duplicate(item, selected):
-            selected.append(item)
+        if is_duplicate(item, selected):
+            continue
+        key = publisher_key(item)
+        if publisher_counts.get(key, 0) >= 2:
+            continue
+        selected.append(item)
+        publisher_counts[key] = publisher_counts.get(key, 0) + 1
 
+    print("تنوع ناشران منتخب:", len(publisher_counts), "ناشر")
+    print("سقف انتخاب از هر ناشر: 2 خبر")
     return selected[:MAX_FINAL_NEWS]
 
 
@@ -1918,7 +1940,7 @@ def write_github_summary(news_list):
         f"تعداد منتخب ایران: {sum(1 for n in news_list if n.get('trend_region') == 'ایران')}",
         f"تعداد منتخب جهان: {sum(1 for n in news_list if n.get('trend_region') == 'جهان')}",
         "",
-        "هدف انتخاب: حداکثر ۵ خبر ایران + حداکثر ۵ خبر جهان + ۵ خبر برتر باقی‌مانده؛ سقف کل ۱۵ خبر و فقط در صورت عبور از امتیاز حداقل.",
+        "هدف انتخاب: حداکثر ۵ خبر ایران + حداکثر ۵ خبر جهان + خبرهای برتر باقی‌مانده؛ سقف کل ۱۵ خبر، حداکثر ۲ خبر از هر ناشر و فقط در صورت عبور از امتیاز حداقل.",
         "",
         "انتشار خودکار غیرفعال است.",
         "",
