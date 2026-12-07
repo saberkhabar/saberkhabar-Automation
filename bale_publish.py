@@ -312,7 +312,11 @@ def is_generic_statement_without_action(title, description=""):
         "بزرگداشت دهه بصیرت و مقاومت توطئه‌های دشمن را خنثی می‌کند",
         "سه دهه مطالبه گری بخش خصوصی",
         "سه دهه مطالبه‌گری بخش خصوصی",
-        "به پیشران پیشرفت کشور تبدیل شده است"
+        "به پیشران پیشرفت کشور تبدیل شده است",
+        "مطالبات دانشجویان در حوزه رفاهی و آموزشی پیگیری می شود",
+        "مطالبات دانشجویان در حوزه رفاهی و آموزشی پیگیری میشود",
+        "اکنون بیش از هر زمان دیگری باید اختلافات را کنار بگذاریم",
+        "مباحث مربوط به انتخابات آینده را از نظر دور داشته باشیم"
     )
     concrete_action_markers = (
         "تصویب", "ابلاغ", "اجرا", "آغاز شد", "افتتاح شد", "لغو شد",
@@ -329,6 +333,21 @@ def is_generic_statement_without_action(title, description=""):
     has_action = any(normalize_text(x) in text for x in concrete_action_markers)
     return has_statement and not has_action
 
+
+
+def has_suspicious_entity_role_claim(title, body=""):
+    """Reject a known title/role mismatch rather than publishing an unverified translation."""
+    text = normalize_text((title or "") + " " + (body or ""))
+    andy_burnham = "اندی برنهام" in text or "andy burnham" in text
+    uk_prime_minister = (
+        "نخست وزیر بریتانیا" in text
+        or "نخست وزیر انگلیس" in text
+        or "uk prime minister" in text
+        or "british prime minister" in text
+    )
+    if andy_burnham and uk_prime_minister:
+        return True
+    return False
 
 def is_low_value_press_release(title, body):
     combined = normalize_text((title or "") + " " + (body or ""))
@@ -473,6 +492,10 @@ def main():
             print("اظهارنظر کلی بدون تصمیم یا رویداد مشخص رد شد:", title_text)
             continue
 
+        if has_suspicious_entity_role_claim(title_text, body_text):
+            print("خبر به دلیل ناسازگاری شناخته‌شده میان نام و سمت شخص رد شد:", title_text)
+            continue
+
         # ترجمه متن انگلیسی باید پیش از سنجش تعداد نویسه‌های فارسی انجام شود.
         # نسخه‌های قبلی، متن کامل انگلیسی را به‌اشتباه به‌دلیل فارسی‌نبودن رد می‌کردند.
         if needs_translation(title_text + " " + body_text):
@@ -506,6 +529,10 @@ def main():
             continue
         if is_generic_statement_without_action(title_text, body_text):
             print("اظهارنظر کلی پس از ترجمه نیز رد شد:", title_text)
+            continue
+
+        if has_suspicious_entity_role_claim(title_text, body_text):
+            print("خبر ترجمه‌شده به دلیل ناسازگاری شناخته‌شده میان نام و سمت شخص رد شد:", title_text)
             continue
 
         if needs_translation(title_text + " " + body_text):
