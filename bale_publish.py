@@ -297,6 +297,22 @@ def send_news(news):
     print("خبر به‌صورت یک پست متنی ارسال شد:", news.get("title", ""))
 
 
+def is_low_value_press_release(title, body):
+    combined = normalize_text((title or "") + " " + (body or ""))
+    markers = (
+        "جنبش‌های دانشجویی در حل مسائل جامعه نقش‌آفرین باشند",
+        "جنبش های دانشجویی در حل مسائل جامعه نقش آفرین باشند",
+        "آینده صنعت فضایی با دانش، خلاقیت و همت دانشجویان ساخته می‌شود",
+        "آینده صنعت فضایی با دانش خلاقیت و همت دانشجویان ساخته می شود",
+        "هویت ملی و مسئولیت‌پذیری دانشجویان در کنار آموزش تقویت شود",
+        "هویت ملی و مسئولیت پذیری دانشجویان در کنار آموزش تقویت شود",
+        "در کنار پویایی علمی و ارتقای دانش",
+        "دانشگاه از مهم‌ترین نهادهای تربیت‌کننده نیروی انسانی",
+        "دانشگاه از مهمترین نهادهای تربیت کننده نیروی انسانی",
+    )
+    return any(normalize_text(marker) in combined for marker in markers)
+
+
 def is_roundup_or_multi_story(title, body):
     combined = normalize_text((title or "") + " " + (body or ""))
     markers = (
@@ -385,9 +401,12 @@ def main():
         title_text = news.get("title", "") or ""
         body_text = news.get("description", "") or ""
 
-        # گزارش زنده و بولتن‌های چندخبره، خبر مستقل محسوب نمی‌شوند.
+        # گزارش زنده، بولتن و بیانیه‌های تشریفاتیِ بدون اقدام مشخص رد می‌شوند.
         if is_roundup_or_multi_story(title_text, body_text):
             print("خبر زنده/بولتن چندموضوعی در مرحله انتخاب رد شد:", title_text)
+            continue
+        if is_low_value_press_release(title_text, body_text):
+            print("خبر تشریفاتی/موضع‌گیری عمومی بدون اقدام مشخص رد شد:", title_text)
             continue
 
         # ترجمه متن انگلیسی باید پیش از سنجش تعداد نویسه‌های فارسی انجام شود.
@@ -417,6 +436,9 @@ def main():
         # بسته‌های مروری و چندخبره حتی اگر ترجمه شده باشند، منتشر نمی‌شوند.
         if is_roundup_or_multi_story(title_text, body_text):
             print("خبر به دلیل بسته‌ای/چندموضوعی بودن رد شد:", title_text)
+            continue
+        if is_low_value_press_release(title_text, body_text):
+            print("خبر تشریفاتی پس از ترجمه نیز رد شد:", title_text)
             continue
 
         if needs_translation(title_text + " " + body_text):
