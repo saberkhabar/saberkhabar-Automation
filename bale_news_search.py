@@ -1186,31 +1186,21 @@ def fetch_rss(name, url):
         if is_google_news:
             global LAST_GOOGLE_NEWS_REQUEST
             elapsed = time.monotonic() - LAST_GOOGLE_NEWS_REQUEST
-            if elapsed < 3.0:
-                time.sleep(3.0 - elapsed)
+            if elapsed < 1.0:
+                time.sleep(1.0 - elapsed)
             LAST_GOOGLE_NEWS_REQUEST = time.monotonic()
 
         response = requests.get(
             url,
             headers=HEADERS,
-            timeout=20
+            timeout=10
         )
 
         if response.status_code == 429 and is_google_news:
-            # یک فرصت بازیابی با مکث؛ از تکرارهای متعدد و فشار بیشتر به سرویس جلوگیری می‌شود.
-            retry_after = response.headers.get("Retry-After", "")
-            try:
-                wait_seconds = min(max(int(retry_after), 15), 45)
-            except (TypeError, ValueError):
-                wait_seconds = 20
-            print(f"محدودیت موقت Google News برای [{name}]؛ تلاش دوباره پس از {wait_seconds} ثانیه.")
-            time.sleep(wait_seconds)
-            LAST_GOOGLE_NEWS_REQUEST = time.monotonic()
-            response = requests.get(
-                url,
-                headers=HEADERS,
-                timeout=20
-            )
+            # فید محدودشده فقط در همین نوبت رد می‌شود؛ بدون انتظار و درخواست تکراری.
+            print(f"محدودیت موقت Google News برای [{name}]؛ این فید در این نوبت رد شد.")
+            register_source(name, 0)
+            return []
 
         response.raise_for_status()
 
@@ -1850,7 +1840,13 @@ def rank_and_select_news(news_list):
             "book review", "new book", "author interview",
             "expert interview", "in conversation with",
             # سخنرانی‌ها و مواضع کلیِ بدون تصمیم یا اقدام مشخص، امتیاز کمتری می‌گیرند.
-            "دانشجوی تراز", "روز دانشجو فراتر از مناسبتی",
+            "روز دانشجو فراتر از مناسبتی",
+            "دانشجویان و دفاع مقدس سوم",
+            "فناوری هسته‌ای به پیشران پیشرفت کشور تبدیل شده است",
+            "فناوری هسته ای به پیشران پیشرفت کشور تبدیل شده است",
+            "در مراسم روز دانشجو", "مراسم روز دانشجو",
+            "در آیین گرامیداشت روز دانشجو",
+            "دانشجویان و دفاع مقدس سوم",
             "دانشجو باید صدای استقلال‌خواهی",
             "دبیر دفتر تحکیم وحدت", "باید منطق مقابله با آمریکا را جا بیاندازند",
             "دانشگاه باید به محل تولید راهکار",
