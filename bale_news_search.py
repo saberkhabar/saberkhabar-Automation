@@ -17,11 +17,11 @@ from urllib.parse import urlparse, parse_qs, urljoin, quote_plus
 
 
 # =====================================================
-# نسخه 55 - پالایش مناسبت‌محور و توازن بهتر خبرهای ایران و جهان
+# نسخه 56 - فیلتر سخت‌گیرانه‌تر خبرهای مناسبتی و روابط عمومی
 # انتشار خودکار غیرفعال است.
 # =====================================================
 
-VERSION = 55
+VERSION = 56
 DAYS_BACK = 2
 MAX_ITEMS_PER_RSS = 8
 MAX_ITEMS_PER_BING = 5
@@ -1838,7 +1838,7 @@ def rank_and_select_news(news_list):
             "با هدف شناسایی تغییرات کیفی",
             "زمینه‌ساز اشتغال پایدار", "زمینه ساز اشتغال پایدار",
             "پاسخ‌گویی به نیازهای بازار کار",
-            # پیام‌ها و گزارش‌های مناسبتیِ فاقد رویداد خبری مستقل
+            # گزارش‌های مناسبتی روز دانشجو که رویداد یا تصمیم مستقلی ندارند
             "روز دانشجو را گرامی", "گرامیداشت روز دانشجو",
             "گرامیداشت روز معلم", "گرامیداشت روز خبرنگار",
             "گرامیداشت روز ملی", "پیام وزیر علوم به مناسبت",
@@ -1846,17 +1846,29 @@ def rank_and_select_news(news_list):
             "پیام استاندار به مناسبت", "پیام مدیرکل به مناسبت",
             "دانشجوی مطالبه‌گر و مسئولیت‌پذیر",
             "دانشجویان مطالبه‌گر و مسئولیت‌پذیر",
-            "روز دانشجو؛", "روز دانشجو:",
+            "روز دانشجو؛", "روز دانشجو:", "روز دانشجو فراتر از مناسبتی",
             "بزرگداشت روز دانشجو", "آیین بزرگداشت روز دانشجو",
-            "مراسم گرامیداشت روز دانشجو"
+            "مراسم گرامیداشت روز دانشجو",
+            "دانشجو باید صدای استقلال‌خواهی",
+            "دانشگاه تنها جایگاه کسب دانش نیست",
+            "شانزدهم آذر یادآور این حقیقت",
+            "نقش‌آفرینی جوانان در حل مسائل کشور",
+            "نقش آفرینی جوانان در حل مسایل کشور",
+            # نشست‌های عمومیِ روابط عمومی بدون خروجی مشخص
+            "نشست تخصصی توانمندسازی اقتصادی زنان",
+            "بازآفرینی زنجیره ارزش تعاونی‌ها",
+            "توسعه اشتغال پایدار و توانمندسازی اقتصادی زنان"
         )
-        if any(marker in title_text for marker in routine_local_markers):
+        # برای پوشش تفاوت نیم‌فاصله، حروف عربی/فارسی و نشانه‌گذاری،
+        # تطبیق فیلترها روی متن نرمال‌شده انجام می‌شود.
+        normalized_title_text = normalize_text(title_text)
+        if any(normalize_text(marker) in normalized_title_text for marker in routine_local_markers):
             score = max(0, score - 22)
             reasons.append("اولویت پایین‌تر برای خبر اداری یا محلی")
-        if any(marker in title_text for marker in low_value_markers):
+        if any(normalize_text(marker) in normalized_title_text for marker in low_value_markers):
             score = max(0, score - 28)
             reasons.append("کاهش اولویت خبر تشریفاتی، تبلیغاتی یا کم‌اثر")
-        if any(marker in title_text for marker in hard_exclude_markers):
+        if any(normalize_text(marker) in normalized_title_text for marker in hard_exclude_markers):
             item["selection_excluded"] = "محتوای برنامه‌ای، مصاحبه‌ای یا معرفی کتاب"
         else:
             item["selection_excluded"] = ""
