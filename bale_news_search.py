@@ -17,11 +17,11 @@ from urllib.parse import urlparse, parse_qs, urljoin, quote_plus
 
 
 # =====================================================
-# نسخه 52 - تشخیص ناشر واقعی و اولویت‌دهی به خبرهای رویدادی
+# نسخه 53 - تنوع سخت‌گیرانه ناشران خارجی و حذف محتوای غیرخبری
 # انتشار خودکار غیرفعال است.
 # =====================================================
 
-VERSION = 52
+VERSION = 53
 DAYS_BACK = 2
 MAX_ITEMS_PER_RSS = 8
 MAX_ITEMS_PER_BING = 5
@@ -1816,9 +1816,21 @@ def rank_and_select_news(news_list):
             "مراسم تجلیل", "آیین تجلیل", "نشست هم اندیشی",
             "نشست هم‌اندیشی", "برنامه های شبکه", "برنامه‌های شبکه",
             "مانور زلزله", "مانور ایمنی", "معرفی کتاب",
-            "کتاب «", "کتاب \"", "تدوین کتاب", "منتشر شد",
+            "کتاب «", "کتاب \"", "تدوین کتاب",
             "پادکست", "گفتگو با کارشناس", "گفت‌وگو با کارشناس",
-            "مصاحبه اختصاصی", "تحلیل هفتگی", "مرور هفتگی"
+            "مصاحبه اختصاصی", "تحلیل هفتگی", "مرور هفتگی",
+            "podcast", "weekly review", "weekly analysis",
+            "book review", "new book", "author interview",
+            "expert interview", "in conversation with"
+        )
+        hard_exclude_markers = (
+            "پادکست", "معرفی کتاب", "نقد کتاب", "مرور کتاب",
+            "گفتگو با کارشناس", "گفت‌وگو با کارشناس",
+            "مصاحبه اختصاصی", "تحلیل هفتگی", "مرور هفتگی",
+            "podcast", "book review", "new book",
+            "author interview", "expert interview",
+            "weekly review", "weekly analysis",
+            "in conversation with"
         )
         if any(marker in title_text for marker in routine_local_markers):
             score = max(0, score - 22)
@@ -1826,6 +1838,10 @@ def rank_and_select_news(news_list):
         if any(marker in title_text for marker in low_value_markers):
             score = max(0, score - 28)
             reasons.append("کاهش اولویت خبر تشریفاتی، تبلیغاتی یا کم‌اثر")
+        if any(marker in title_text for marker in hard_exclude_markers):
+            item["selection_excluded"] = "محتوای برنامه‌ای، مصاحبه‌ای یا معرفی کتاب"
+        else:
+            item["selection_excluded"] = ""
         item["trend_score"] = score
         item["trend_reasons"] = reasons or ["تازگی و کیفیت کلی خبر"]
         item["trend_region"] = classify_news_region(item)
@@ -1844,7 +1860,7 @@ def rank_and_select_news(news_list):
     # کمی پایین‌تر آوردن حدنصاب ایران کمک می‌کند خبرهای مهم داخلی
     # صرفاً به‌خاطر توضیح کوتاه‌تر RSS از رقابت حذف نشوند.
     minimum_score_iran = 42
-    minimum_score_world = 46
+    minimum_score_world = 42
 
     def required_score(item):
         if item.get("trend_region") == "جهان":
@@ -1854,6 +1870,7 @@ def rank_and_select_news(news_list):
     eligible = [
         item for item in ranked
         if item.get("trend_score", 0) >= required_score(item)
+        and not item.get("selection_excluded")
     ]
 
     # عیب‌یابی: مشخص شود خبرهای خارجی در کدام مرحله از انتخاب حذف می‌شوند.
@@ -1898,8 +1915,10 @@ def rank_and_select_news(news_list):
             if item.get("trend_region") != region or is_duplicate(item, selected):
                 continue
             key = publisher_key(item)
-            # از سلطه یک رسانه بر خروجی جلوگیری می‌شود؛ حداکثر دو خبر از هر ناشر.
-            if publisher_counts.get(key, 0) >= 2:
+            # در خبرهای خارجی برای تنوع واقعی، از هر ناشر فقط یک خبر انتخاب می‌شود.
+            # برای خبرهای ایران سقف دو خبر حفظ می‌شود.
+            publisher_limit = 1 if region == "جهان" else 2
+            if publisher_counts.get(key, 0) >= publisher_limit:
                 continue
             selected.append(item)
             publisher_counts[key] = publisher_counts.get(key, 0) + 1
@@ -1918,13 +1937,14 @@ def rank_and_select_news(news_list):
         if is_duplicate(item, selected):
             continue
         key = publisher_key(item)
-        if publisher_counts.get(key, 0) >= 2:
+        publisher_limit = 1 if item.get("trend_region") == "جهان" else 2
+        if publisher_counts.get(key, 0) >= publisher_limit:
             continue
         selected.append(item)
         publisher_counts[key] = publisher_counts.get(key, 0) + 1
 
     print("تنوع ناشران منتخب بر اساس دامنه:", len(publisher_counts), "ناشر واقعی")
-    print("سقف انتخاب از هر ناشر واقعی: 2 خبر")
+    print("سقف انتخاب: ناشر خارجی 1 خبر؛ ناشر ایرانی 2 خبر")
     for publisher, count in sorted(publisher_counts.items()):
         print(f"  ناشر {publisher}: {count} خبر")
     return selected[:MAX_FINAL_NEWS]
@@ -1956,7 +1976,7 @@ def write_github_summary(news_list):
         f"تعداد منتخب ایران: {sum(1 for n in news_list if n.get('trend_region') == 'ایران')}",
         f"تعداد منتخب جهان: {sum(1 for n in news_list if n.get('trend_region') == 'جهان')}",
         "",
-        "هدف انتخاب: حداکثر ۵ خبر ایران + حداکثر ۵ خبر جهان + خبرهای برتر باقی‌مانده؛ سقف کل ۱۵ خبر و حداکثر ۲ خبر از هر دامنه ناشر واقعی.",
+        "هدف انتخاب: حداکثر ۵ خبر ایران + حداکثر ۵ خبر جهان + خبرهای برتر باقی‌مانده؛ سقف کل ۱۵ خبر، ناشر خارجی ۱ خبر و ناشر ایرانی ۲ خبر.",
         "",
         "**تنوع ناشران واقعی:**",
         *[f"- {publisher}: {count} خبر" for publisher, count in sorted({key: sum(1 for n in news_list if publisher_domain(n) == key) for key in set(publisher_domain(n) for n in news_list)}.items())],
