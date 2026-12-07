@@ -297,6 +297,31 @@ def send_news(news):
     print("خبر به‌صورت یک پست متنی ارسال شد:", news.get("title", ""))
 
 
+def is_generic_statement_without_action(title, description=""):
+    """فیلتر محافظه‌کارانه برای اظهارنظرهای کلی؛ خبرهای دارای تصمیم یا رویداد حفظ می‌شوند."""
+    text = normalize_text((title or "") + " " + (description or ""))
+    statement_markers = (
+        "تاکید کرد", "تاکید کردند", "تاکید می کند", "تاکید می کنند",
+        "اظهار داشت", "اظهار کرد", "گفت", "خواستار شد", "خواستار شدند",
+        "باید نقش", "باید تقویت شود", "ضرورت تقویت", "نقش آفرین باشند",
+        "پیام استاندار", "پیام رئیس", "پیام مدیرکل", "پیام فرماندار",
+        "دانشگاه باید", "دانشجویان باید", "مسئولیت پذیری دانشجویان",
+        "آینده کشور با", "آینده صنعت با", "در مسیر پیشرفت"
+    )
+    concrete_action_markers = (
+        "تصویب", "ابلاغ", "اجرا", "آغاز شد", "افتتاح شد", "لغو شد",
+        "استعفا", "برکنار", "بازداشت", "دستگیر", "محکوم شد",
+        "امضا شد", "توافق کرد", "توافقنامه", "تفاهم نامه",
+        "اختصاص یافت", "پرداخت شد", "توزیع شد", "راه اندازی شد",
+        "بهره برداری", "اعلام تعطیلی", "تعطیل شد", "هشدار داد",
+        "زلزله", "سیل", "آتش سوزی", "انفجار", "تصادف",
+        "کشته", "مصدوم", "نجات", "حمله", "انتخاب شد"
+    )
+    has_statement = any(normalize_text(x) in text for x in statement_markers)
+    has_action = any(normalize_text(x) in text for x in concrete_action_markers)
+    return has_statement and not has_action
+
+
 def is_low_value_press_release(title, body):
     combined = normalize_text((title or "") + " " + (body or ""))
     markers = (
@@ -408,6 +433,9 @@ def main():
         if is_low_value_press_release(title_text, body_text):
             print("خبر تشریفاتی/موضع‌گیری عمومی بدون اقدام مشخص رد شد:", title_text)
             continue
+        if is_generic_statement_without_action(title_text, body_text):
+            print("اظهارنظر کلی بدون تصمیم یا رویداد مشخص رد شد:", title_text)
+            continue
 
         # ترجمه متن انگلیسی باید پیش از سنجش تعداد نویسه‌های فارسی انجام شود.
         # نسخه‌های قبلی، متن کامل انگلیسی را به‌اشتباه به‌دلیل فارسی‌نبودن رد می‌کردند.
@@ -439,6 +467,9 @@ def main():
             continue
         if is_low_value_press_release(title_text, body_text):
             print("خبر تشریفاتی پس از ترجمه نیز رد شد:", title_text)
+            continue
+        if is_generic_statement_without_action(title_text, body_text):
+            print("اظهارنظر کلی پس از ترجمه نیز رد شد:", title_text)
             continue
 
         if needs_translation(title_text + " " + body_text):
