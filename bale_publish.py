@@ -313,7 +313,7 @@ def is_roundup_or_multi_story(title, body):
     )
     if any(normalize_text(marker) in combined for marker in markers):
         return True
-    bullet_lines = re.findall(r"(?m)^\\s*(?:[-•▪]|\\d+[.)])\\s+", body or "")
+    bullet_lines = re.findall(r"(?m)^\s*(?:[-•▪]|\d+[.)])\s+", body or "")
     return len(bullet_lines) >= 2
 
 
