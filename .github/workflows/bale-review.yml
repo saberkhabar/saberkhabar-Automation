@@ -9,7 +9,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: bale-news-approval-handler
+  group: bale-news-publisher
   cancel-in-progress: false
 
 jobs:
