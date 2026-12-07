@@ -13,6 +13,8 @@ TOKEN = os.environ.get("BALE_TOKEN")
 CHANNEL = "@nbzkhabar"
 STATE_FILE = "sent_news.json"
 TOPIC_STATE_FILE = "sent_topics.json"
+PENDING_REVIEW_FILE = "pending_news.json"
+REVIEWED_STATE_FILE = "reviewed_news.json"
 
 if not TOKEN:
     raise ValueError("BALE_TOKEN پیدا نشد.")
@@ -65,6 +67,49 @@ def save_topic_state(topics):
     with open(TOPIC_STATE_FILE, "w", encoding="utf-8") as f:
         json.dump(topics[-1000:], f, ensure_ascii=False, indent=2)
 
+
+
+def load_json_list(path):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            value = json.load(f)
+        return value if isinstance(value, list) else []
+    except (OSError, json.JSONDecodeError):
+        return []
+
+
+def queue_for_review(news, news_id):
+    admin_chat_id = os.environ.get("BALE_ADMIN_CHAT_ID", "").strip()
+    if not admin_chat_id:
+        raise RuntimeError("Secret BALE_ADMIN_CHAT_ID تنظیم نشده است؛ برای جلوگیری از ارسال بدون تأیید، خبر به صف بررسی فرستاده نشد.")
+
+    pending = load_json_list(PENDING_REVIEW_FILE)
+    reviewed = set(load_json_list(REVIEWED_STATE_FILE))
+    if news_id in reviewed or any(item.get("news_id") == news_id for item in pending):
+        return False
+
+    short_id = news_id[:16]
+    pending.append({"news_id": news_id, "short_id": short_id, "news": news})
+    with open(PENDING_REVIEW_FILE, "w", encoding="utf-8") as f:
+        json.dump(pending[-200:], f, ensure_ascii=False, indent=2)
+
+    keyboard = {"inline_keyboard": [[
+        {"text": "✅ تأیید انتشار", "callback_data": "a:" + short_id},
+        {"text": "❌ رد خبر", "callback_data": "r:" + short_id}
+    ]]}
+    response = requests.post(
+        f"{BASE_URL}/sendMessage",
+        json={"chat_id": admin_chat_id, "text": make_caption(news), "parse_mode": "HTML", "reply_markup": keyboard},
+        timeout=30
+    )
+    result = response.json()
+    if not result.get("ok"):
+        pending = [item for item in pending if item.get("news_id") != news_id]
+        with open(PENDING_REVIEW_FILE, "w", encoding="utf-8") as f:
+            json.dump(pending, f, ensure_ascii=False, indent=2)
+        raise RuntimeError(f"ارسال پیش‌نمایش برای تأیید ناموفق بود: {result}")
+    print("خبر برای تأیید مدیر ارسال شد:", news.get("title", ""))
+    return True
 
 def normalize_topic(title):
     title = (title or "").replace("ي", "ی").replace("ك", "ک")
@@ -587,20 +632,11 @@ def main():
             )
             continue
 
-        if os.environ.get("PUBLISH_ENABLED", "false").lower() == "true":
-            send_news(news)
-            state.append(news_id)
-            sent_ids.add(news_id)
-            save_state(state)
-
-            topic_history.append({
-                "title": news.get("title", ""),
-                "date_text": news.get("date_text", "")
-            })
-            save_topic_state(topic_history)
-            published_count += 1
-            if region in region_counts:
-                region_counts[region] += 1
+        if os.environ.get("REVIEW_ENABLED", "false").lower() == "true":
+            if queue_for_review(news, news_id):
+                dry_run_count += 1
+                if region in region_counts:
+                    region_counts[region] += 1
         else:
             print("حالت آزمایشی: این خبر ارسال نمی‌شود و در سابقه انتشار هم ثبت نخواهد شد.")
             print(make_caption(news))
