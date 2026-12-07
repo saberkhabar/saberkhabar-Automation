@@ -206,8 +206,6 @@ def translate_long_text(text):
                 piece = text[:cut + 1]
 
         # فاصله کوتاه بین درخواست‌ها احتمال محدودیت تعداد درخواست را کاهش می‌دهد.
-        if not first_part:
-            time.sleep(1.5)
         translated = translate_to_persian(piece)
         first_part = False
 
@@ -432,6 +430,24 @@ def main():
             continue
         if is_low_value_press_release(title_text, body_text):
             print("خبر تشریفاتی/موضع‌گیری عمومی بدون اقدام مشخص رد شد:", title_text)
+            continue
+        normalized_local = normalize_text(title_text + " " + body_text)
+        routine_visit_markers = (
+            "سفر معاون رئیس جمهور به", "سفر معاون رئیس جمهور",
+            "سفر استاندار به", "سفر فرماندار به",
+            "بازدید معاون رئیس جمهور از", "بازدید مدیرکل از",
+            "دیدار مدیرکل با", "بازدید فرماندار از", "بازدید استاندار از"
+        )
+        substantive_visit_markers = (
+            "تصویب", "ابلاغ", "اختصاص اعتبار", "اختصاص یافت", "افتتاح شد",
+            "بهره برداری", "توافق", "امضا شد", "آغاز عملیات", "لغو شد",
+            "بازداشت", "استعفا", "زلزله", "سیل", "هشدار"
+        )
+        if (
+            any(normalize_text(x) in normalized_local for x in routine_visit_markers)
+            and not any(normalize_text(x) in normalized_local for x in substantive_visit_markers)
+        ):
+            print("سفر یا بازدید تشریفاتی بدون خروجی مشخص رد شد:", title_text)
             continue
         if is_generic_statement_without_action(title_text, body_text):
             print("اظهارنظر کلی بدون تصمیم یا رویداد مشخص رد شد:", title_text)
