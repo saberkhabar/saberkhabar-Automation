@@ -53,7 +53,7 @@ def main():
         raise RuntimeError("BALE_TOKEN تنظیم نشده است.")
 
     offset = read_offset()
-    result = api("getUpdates", params={"offset": offset, "timeout": 1})
+    result = api("getUpdates", params={"offset": offset, "timeout": 1, "limit": 100})
     updates = result.get("result", [])
     pending = load_json_list(PENDING_FILE)
     reviewed = load_json_list(REVIEWED_FILE)
