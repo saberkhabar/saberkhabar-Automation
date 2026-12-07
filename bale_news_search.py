@@ -17,11 +17,11 @@ from urllib.parse import urlparse, parse_qs, urljoin, quote_plus
 
 
 # =====================================================
-# نسخه 60 - حذف بسته‌های مروری و اولویت‌دهی به رویدادهای مشخص و خبرهای قابل انتشار
+# نسخه 61 - حذف لایوبلاگ‌ها، بولتن‌های خبری و تقویت اولویت خبرهای مستقل
 # انتشار خودکار غیرفعال است.
 # =====================================================
 
-VERSION = 60
+VERSION = 61
 DAYS_BACK = 2
 MAX_ITEMS_PER_RSS = 8
 MAX_ITEMS_PER_BING = 5
@@ -1894,7 +1894,11 @@ def rank_and_select_news(news_list):
             "here are the top stories",
             "here's what you need to know",
             "what you need to know",
-            "in case you missed it"
+            "in case you missed it",
+            "morning news brief", "news brief", "daily news brief",
+            "liveblog", "live blog", "live updates", "as it happened",
+            "minute by minute", "rolling coverage", "live coverage",
+            "mideast live", "middle east live", "breaking live"
         )
         # برای پوشش تفاوت نیم‌فاصله، حروف عربی/فارسی و نشانه‌گذاری،
         # تطبیق فیلترها روی متن نرمال‌شده انجام می‌شود.
