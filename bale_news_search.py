@@ -583,58 +583,65 @@ def find_alternate_article(news, failed_host):
     if len(title) < 18:
         return None
 
-    query = quote_plus('"' + title[:180] + '"')
-    rss_url = (
-        "https://news.google.com/rss/search?q=" + query
-        + "&hl=en-US&gl=US&ceid=US:en"
-    )
-    try:
-        response = HTTP_SESSION.get(
-            rss_url, headers=HEADERS, timeout=(8, 15)
-        )
-        response.raise_for_status()
-        root = ET.fromstring(response.content)
-        candidates = []
-        original_date = news.get("date")
+    # ابتدا جست‌وجوی دقیق؛ اگر نتیجه‌ای نبود، جست‌وجوی عنوان بدون نقل‌قول انجام می‌شود.
+    queries = [
+        ('"' + title[:180] + '"', 0.52),
+        (title[:140], 0.45),
+    ]
+    original_date = news.get("date")
 
-        for item in get_news_items(root)[:8]:
-            candidate = get_news_data(item)
-            candidate_url = candidate.get("link", "")
-            candidate_host = (urlparse(candidate_url).netloc or "").lower()
-            if not candidate_url.startswith(("http://", "https://")):
-                continue
-            if not candidate_host or failed_host.lower() in candidate_host:
-                continue
-            if "news.google.com" in candidate_host:
-                continue
-            candidate_title = candidate.get("title", "")
-            similarity = SequenceMatcher(
-                None,
-                normalize_text(title),
-                normalize_text(candidate_title)
-            ).ratio()
-            if similarity < 0.52:
-                continue
-            candidate_date = candidate.get("date")
-            if original_date and candidate_date:
-                if abs((candidate_date - original_date).total_seconds()) > 72 * 3600:
+    for query_text, minimum_similarity in queries:
+        rss_url = (
+            "https://news.google.com/rss/search?q=" + quote_plus(query_text)
+            + "&hl=en-US&gl=US&ceid=US:en"
+        )
+        try:
+            response = HTTP_SESSION.get(
+                rss_url, headers=HEADERS, timeout=(8, 15)
+            )
+            response.raise_for_status()
+            root = ET.fromstring(response.content)
+            candidates = []
+
+            for item in get_news_items(root)[:12]:
+                candidate = get_news_data(item)
+                candidate_url = candidate.get("link", "")
+                candidate_host = (urlparse(candidate_url).netloc or "").lower()
+                if not candidate_url.startswith(("http://", "https://")):
                     continue
-            if len(candidate.get("description", "")) < 60:
-                continue
-            candidates.append((similarity, candidate))
-        if not candidates:
-            return None
-        candidates.sort(key=lambda pair: pair[0], reverse=True)
-        score, best = candidates[0]
-        print(
-            f"منبع جایگزین هم‌موضوع پیدا شد؛ تطابق تیتر={score:.2f} "
-            f"از {urlparse(best['link']).netloc}."
-        )
-        return best
-    except Exception as error:
-        print("جست‌وجوی منبع جایگزین ناموفق بود:", type(error).__name__)
-        return None
+                if not candidate_host or failed_host.lower() in candidate_host:
+                    continue
+                if "news.google.com" in candidate_host:
+                    continue
+                candidate_title = candidate.get("title", "")
+                similarity = SequenceMatcher(
+                    None,
+                    normalize_text(title),
+                    normalize_text(candidate_title)
+                ).ratio()
+                if similarity < minimum_similarity:
+                    continue
+                candidate_date = candidate.get("date")
+                if original_date and candidate_date:
+                    if abs((candidate_date - original_date).total_seconds()) > 72 * 3600:
+                        continue
+                if len(candidate.get("description", "")) < 80:
+                    continue
+                candidates.append((similarity, len(candidate.get("description", "")), candidate))
 
+            if candidates:
+                candidates.sort(key=lambda pair: (pair[0], pair[1]), reverse=True)
+                score, _, best = candidates[0]
+                print(
+                    f"منبع جایگزین هم‌موضوع پیدا شد؛ تطابق تیتر={score:.2f} "
+                    f"از {urlparse(best['link']).netloc}."
+                )
+                return best
+        except Exception as error:
+            print("جست‌وجوی منبع جایگزین ناموفق بود:", type(error).__name__)
+
+    print("برای این خبر منبع جایگزینِ هم‌موضوع پیدا نشد.")
+    return None
 
 def extract_full_article(news):
     """Extract article text from publisher metadata, structured data and article containers."""
