@@ -278,6 +278,10 @@ def clean_publication_attribution(text):
         r"Reuters|رویترز|Associated\s+Press|AP\s+News|BBC(?:\s+News)?|CNN|"
         r"The\s+Guardian|Sky\s+News|NPR|France\s+24|Euronews|Deutsche\s+Welle)"
     )
+    text = re.sub(
+        rf"(?<!\w)(خبر|گزارش|بیانیه)\s+را\s+{outlets}\s+منتشر\s+کرد(?:ه)?",
+        r"\1 منتشر شد", text, flags=re.IGNORECASE
+    )
     patterns = (
         rf"(?<!\w)(?:به\s+گزارش|بر\s+اساس\s+گزارش|به\s+نقل\s+از|طبق\s+گزارش)\s+{outlets}\s*[،؛,:-]?\s*",
         rf"(?<!\w){outlets}\s+(?:گزارش\s+داد(?:ه)?|اعلام\s+کرد(?:ه)?|نوشت|خبر\s+داد|reported|says|said|writes)\s*[:،؛,:-]?\s*",
