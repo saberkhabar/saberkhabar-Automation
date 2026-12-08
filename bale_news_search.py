@@ -1144,8 +1144,10 @@ def is_international_source(name):
         "رویترز", "reuters", "الجزیره", "al jazeera", "آسوشیتدپرس",
         "world", "international", "europe", "united states", "uk news",
         "middle east", "west asia", "reuters", "associated press",
-        "al jazeera", "france 24", "afp", "middle east eye", "al-monitor",
-        "arab news", "bbc فارسی", "دویچه وله فارسی",
+        "al jazeera", "france 24", "france24", "afp", "middle east eye", "al-monitor",
+        "arab news", "bbc", "بی بی سی انگلیسی", "فرانس ۲۴", "فرانس 24",
+        "فرانس پرس", "فرانسپرس", "دویچه وله انگلیسی",
+        "bbc فارسی", "دویچه وله فارسی",
         "آمریکا", "بریتانیا", "اروپا", "جهان", "خاورمیانه", "غرب آسیا"
     )
     return any(normalize_text(marker) in source for marker in markers)
