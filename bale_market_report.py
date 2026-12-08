@@ -17,6 +17,8 @@ ASSETS = [
     ("gbp", "💷 پوند", "toman"),
     ("gold-18k", "🟡 طلای ۱۸ عیار (هر گرم)", "toman"),
     ("coin-emami", "🪙 سکه امامی", "toman"),
+    ("coin-half", "🪙 نیم‌سکه", "toman"),
+    ("coin-quarter", "🪙 ربع‌سکه", "toman"),
     ("usdt", "₮ تتر", "toman"),
     ("btc", "₿ بیت‌کوین", "crypto"),
     ("eth", "◆ اتریوم", "crypto"),
