@@ -273,22 +273,22 @@ def clean_publication_attribution(text):
     """Remove explicit outlet attribution phrases throughout the article, not news facts or people."""
     text = (text or "").strip()
     outlets = (
-        r"(?:خبرگزاری\\s+)?(?:ایرنا|IRNA|ایسنا|ISNA|فارس|Fars|مهر|Mehr|تسنیم|Tasnim|"
-        r"ایلنا|ILNA|باشگاه\\s+خبرنگاران\\s+جوان|صداوسیما|IRIB|"
-        r"Reuters|رویترز|Associated\\s+Press|AP\\s+News|BBC(?:\\s+News)?|CNN|"
-        r"The\\s+Guardian|Sky\\s+News|NPR|France\\s+24|Euronews|Deutsche\\s+Welle)"
+        r"(?:خبرگزاری\s+)?(?:ایرنا|IRNA|ایسنا|ISNA|فارس|Fars|مهر|Mehr|تسنیم|Tasnim|"
+        r"ایلنا|ILNA|باشگاه\s+خبرنگاران\s+جوان|صداوسیما|IRIB|"
+        r"Reuters|رویترز|Associated\s+Press|AP\s+News|BBC(?:\s+News)?|CNN|"
+        r"The\s+Guardian|Sky\s+News|NPR|France\s+24|Euronews|Deutsche\s+Welle)"
     )
     # Attribution lead-ins may appear at the beginning or later in the article.
     lead_patterns = (
-        rf"(?<!\\w)(?:به\\s+گزارش|بر\\s+اساس\\s+گزارش|به\\s+نقل\\s+از)\\s+{outlets}\\s*[،؛,:-]\\s*",
-        rf"(?<!\\w){outlets}\\s+(?:گزارش\\s+داد(?:ه)?|اعلام\\s+کرد(?:ه)?|نوشت|خبر\\s+داد|reported|says|said|writes)\\s*[:،؛,:-]?\\s*",
-        rf"\\s*[（(]\\s*{outlets}\\s*[）)]",
+        rf"(?<!\w)(?:به\s+گزارش|بر\s+اساس\s+گزارش|به\s+نقل\s+از)\s+{outlets}\s*[،؛,:-]\s*",
+        rf"(?<!\w){outlets}\s+(?:گزارش\s+داد(?:ه)?|اعلام\s+کرد(?:ه)?|نوشت|خبر\s+داد|reported|says|said|writes)\s*[:،؛,:-]?\s*",
+        rf"\s*[（(]\s*{outlets}\s*[）)]",
     )
     for pattern in lead_patterns:
         text = re.sub(pattern, " ", text, flags=re.IGNORECASE)
-    text = re.sub(r"[ \\t]{2,}", " ", text)
-    text = re.sub(r"\\s+([،؛,.!?؟])", r"\\1", text)
-    text = re.sub(r"([،؛])\\s*([،؛])", r"\\1", text)
+    text = re.sub(r"[ \t]{2,}", " ", text)
+    text = re.sub(r"\s+([،؛,.!?؟])", r"\1", text)
+    text = re.sub(r"([،؛])\s*([،؛])", r"\1", text)
     return text.strip()
 
 
