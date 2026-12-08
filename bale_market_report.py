@@ -1,6 +1,5 @@
 import os
 from datetime import datetime, timezone
-from zoneinfo import ZoneInfo
 
 import requests
 
@@ -8,7 +7,6 @@ TOKEN = os.environ.get("BALE_TOKEN", "").strip()
 CHANNEL = "@nbzkhabar"
 API_URL = "https://nerkhara.com/api/v1/latest.json"
 BALE_URL = f"https://tapi.bale.ai/bot{TOKEN}"
-TEHRAN = ZoneInfo("Asia/Tehran")
 MAX_AGE_MINUTES = 50
 
 ASSETS = [
@@ -46,18 +44,6 @@ def usd(value):
     return f"{float(value):,.2f} دلار"
 
 
-def change_text(item):
-    value = item.get("change_pct")
-    if value is None:
-        return ""
-    try:
-        value = float(value)
-    except (TypeError, ValueError):
-        return ""
-    sign = "+" if value > 0 else ""
-    return f" | تغییر ۲۴ساعته: {sign}{value:.2f}٪"
-
-
 def load_items():
     response = requests.get(API_URL, timeout=25, headers={"User-Agent": "NabzKhabar-MarketBot/1.0"})
     response.raise_for_status()
@@ -83,10 +69,6 @@ def is_fresh(item):
 
 
 def render_row(item, label, kind, usdt_rate):
-    updated = parse_time(item.get("updated_utc"))
-    if updated is None:
-        return None
-    time_label = updated.astimezone(TEHRAN).strftime("%H:%M")
     price = float(item["price"])
 
     if kind == "toman":
@@ -98,7 +80,7 @@ def render_row(item, label, kind, usdt_rate):
             value += f" | {toman(local_price)}"
         elif usdt_rate:
             value += f" | حدوداً {toman(price * usdt_rate)}"
-    return f"{label}: <b>{value}</b>{change_text(item)}\n<code>زمان داده: {time_label}</code>"
+    return f"{label}: <b>{value}</b>"
 
 
 def build_message(payload, items):
@@ -110,10 +92,8 @@ def build_message(payload, items):
     if missing:
         raise RuntimeError("قیمت‌های اصلی تازه و معتبر نیستند: " + ", ".join(missing))
 
-    now = datetime.now(TEHRAN).strftime("%Y/%m/%d - %H:%M")
     lines = [
         "📊 <b>نبض بازار</b>",
-        f"🕒 زمان انتشار: {now} (تهران)",
         "━━━━━━━━━━━━━━",
     ]
 
@@ -127,8 +107,6 @@ def build_message(payload, items):
 
     lines.extend([
         "━━━━━━━━━━━━━━",
-        "ℹ️ قیمت‌ها مربوط به بازار آزاد هستند و ممکن است با قیمت معامله تفاوت داشته باشند.",
-        'منبع داده: <a href="https://nerkhara.com/">NerkhAra</a>',
         "📡 <b>نبض خبر</b> | ble.ir/nbzkhabar",
     ])
     return "\n\n".join(lines)
