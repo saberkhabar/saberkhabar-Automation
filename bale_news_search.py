@@ -122,6 +122,7 @@ BING_QUERIES = [
     "Strait of Hormuz tanker incident explosion fire",
     "Hormuz shipping disruption maritime security",
 
+]
 
 LOCAL_WORDS = [
     "شفت", "شهرستان شفت",
