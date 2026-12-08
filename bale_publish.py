@@ -273,8 +273,8 @@ def clean_publication_attribution(text):
     """Remove boilerplate source attribution at the start without deleting names or story facts."""
     text = (text or "").strip()
     prefixes = (
-        r"^\\s*(?:به\\s+گزارش|بر\\s+اساس\\s+گزارش|به\\s+نقل\\s+از)\\s+(?:خبرگزاری\\s+)?[^،؛:\\n]{2,90}[،؛:]\\s*",
-        r"^\\s*(?:خبرگزاری\\s+)?[^،؛:\\n]{2,70}\\s+(?:گزارش\\s+داد|اعلام\\s+کرد|نوشت|خبر\\s+داد)\\s*[:،؛-]\\s*",
+        r"^\s*(?:به\s+گزارش|بر\s+اساس\s+گزارش|به\s+نقل\s+از)\s+(?:خبرگزاری\s+)?[^،؛:\n]{2,90}[،؛:]\s*",
+        r"^\s*(?:خبرگزاری\s+)?[^،؛:\n]{2,70}\s+(?:گزارش\s+داد|اعلام\s+کرد|نوشت|خبر\s+داد)\s*[:،؛-]\s*",
     )
     for pattern in prefixes:
         text = re.sub(pattern, "", text, count=1, flags=re.IGNORECASE)
