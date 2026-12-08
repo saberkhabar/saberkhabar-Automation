@@ -289,11 +289,12 @@ def make_caption(news):
     if first_line and SequenceMatcher(None, re.sub(r"\W+", "", first_line.lower()), re.sub(r"\W+", "", title.lower())).ratio() >= 0.82:
         description = description[len(first_line):].lstrip(" \n:؛،-")
 
-    # لینک کانال زیر هر خبر درج نمی‌شود تا متن خبر تمیز و مستقل بماند.
+    # امضای ثابت کانال در انتهای همه خبرها
     def build_caption(body):
         result = f"📢 <b>{html.escape(title)}</b>"
         if body:
             result += "\n\n" + html.escape(body)
+        result += "\n\n📡 <b>نبض خبر</b>\n🔗 ble.ir/nbzkhabar"
         return result
 
     caption = build_caption(description)
