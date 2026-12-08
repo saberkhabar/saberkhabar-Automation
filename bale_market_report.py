@@ -1,5 +1,6 @@
 import os
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 import requests
 
@@ -8,6 +9,7 @@ CHANNEL = "@nbzkhabar"
 API_URL = "https://nerkhara.com/api/v1/latest.json"
 BALE_URL = f"https://tapi.bale.ai/bot{TOKEN}"
 MAX_AGE_MINUTES = 50
+TEHRAN = ZoneInfo("Asia/Tehran")
 
 ASSETS = [
     ("usd", "💵 دلار آزاد", "toman"),
@@ -113,6 +115,10 @@ def build_message(payload, items):
 
 
 def main():
+    if not 8 <= datetime.now(TEHRAN).hour <= 23:
+        print("خارج از ساعت انتشار گزارش بازار ایران؛ پیامی ارسال نشد.")
+        return
+
     if not TOKEN:
         raise RuntimeError("Secret با نام BALE_TOKEN تنظیم نشده است.")
 
