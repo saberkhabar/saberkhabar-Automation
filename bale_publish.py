@@ -269,6 +269,18 @@ def translate_long_text(text):
     return "\n".join(parts)
 
 
+def clean_publication_attribution(text):
+    """Remove boilerplate source attribution at the start without deleting names or story facts."""
+    text = (text or "").strip()
+    prefixes = (
+        r"^\\s*(?:به\\s+گزارش|بر\\s+اساس\\s+گزارش|به\\s+نقل\\s+از)\\s+(?:خبرگزاری\\s+)?[^،؛:\\n]{2,90}[،؛:]\\s*",
+        r"^\\s*(?:خبرگزاری\\s+)?[^،؛:\\n]{2,70}\\s+(?:گزارش\\s+داد|اعلام\\s+کرد|نوشت|خبر\\s+داد)\\s*[:،؛-]\\s*",
+    )
+    for pattern in prefixes:
+        text = re.sub(pattern, "", text, count=1, flags=re.IGNORECASE)
+    return text.strip()
+
+
 def make_caption(news):
     description = (news.get("description", "") or "").strip()
     title = make_complete_title(news.get("title", ""), description)
@@ -282,7 +294,7 @@ def make_caption(news):
         flags=re.I
     )
     title = trim_at_sentence(title, 180)
-    description = trim_at_sentence(description, 650)
+    description = clean_publication_attribution(trim_at_sentence(description, 850))
 
     # اگر لید RSS همان تیتر را دوباره تکرار کرده باشد، فقط یک‌بار نمایش داده شود.
     first_line = re.split(r"(?<=[.!?؟۔])\s+|\n+", description, maxsplit=1)[0].strip()
@@ -497,14 +509,19 @@ def main():
 
     sent_ids = set(state)
     topic_history = load_topic_state()
+    # خبرهای در انتظار تأیید هم موقتاً وارد تاریخچه می‌شوند تا از صف‌شدن تکراری جلوگیری شود.
+    for pending_item in load_json_list(PENDING_REVIEW_FILE):
+        pending_news = pending_item.get("news") or {}
+        if pending_news.get("title"):
+            topic_history.append({"title": pending_news.get("title", ""), "date_text": pending_news.get("date_text", "")})
 
     # خبرهای رتبه‌بندی‌شده به‌صورت ذخیره انتخاب می‌شوند؛ اگر متن یک مورد ناقص باشد،
     # مورد بعدی همان منطقه جایگزین می‌شود تا سهمیه خبرهای باکیفیت خالی نماند.
     published_count = 0
     dry_run_count = 0
-    max_per_run = 10
+    max_per_run = 15
     region_counts = {"ایران": 0, "جهان": 0}
-    max_per_region = 5
+    max_per_region = 8
 
     for news in news_list:
         if published_count + dry_run_count >= max_per_run:
@@ -643,6 +660,10 @@ def main():
 
         if os.environ.get("REVIEW_ENABLED", "false").lower() == "true":
             if queue_for_review(news, news_id):
+                topic_history.append({
+                    "title": news.get("title", ""),
+                    "date_text": news.get("date_text", "")
+                })
                 dry_run_count += 1
                 if region in region_counts:
                     region_counts[region] += 1
