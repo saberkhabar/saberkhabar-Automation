@@ -76,9 +76,9 @@ def process_updates(updates, offset, pending, reviewed, sent, topics):
         if text.startswith("/start") and chat_id:
             send_text(
                 chat_id,
-                "ربات بررسی خبر فعال است. شناسه گفت‌وگوی شما:\\n"
+                "ربات بررسی خبر فعال است. شناسه گفت‌وگوی شما:\n"
                 + chat_id
-                + "\\nاین شناسه را به‌عنوان Secret با نام BALE_ADMIN_CHAT_ID در تنظیمات مخزن ثبت کنید."
+                + "\nاین شناسه را به‌عنوان Secret با نام BALE_ADMIN_CHAT_ID در تنظیمات مخزن ثبت کنید."
             )
             offset = max(offset, update_id + 1)
             continue
