@@ -1,5 +1,6 @@
 import json
 import os
+import time
 import requests
 
 from bale_publish import (
@@ -12,6 +13,11 @@ ADMIN_CHAT_ID = os.environ.get("BALE_ADMIN_CHAT_ID", "").strip()
 PENDING_FILE = "pending_news.json"
 REVIEWED_FILE = "reviewed_news.json"
 OFFSET_FILE = "review_updates.json"
+
+# GitHub Actions زمان‌بندی را هر ۵ دقیقه اجرا می‌کند؛ در هر اجرا،
+# به‌جای یک بار بررسی، چند دقیقه پیوسته منتظر فشردن دکمه‌ها می‌مانیم.
+POLL_SECONDS = 200
+BALE_LONG_POLL_SECONDS = 10
 
 
 def read_offset():
@@ -29,7 +35,10 @@ def save_offset(offset):
 
 def api(method, payload=None, params=None):
     url = f"{BASE_URL}/{method}"
-    response = requests.post(url, json=payload, timeout=35) if payload is not None else requests.get(url, params=params, timeout=35)
+    if payload is not None:
+        response = requests.post(url, json=payload, timeout=20)
+    else:
+        response = requests.get(url, params=params, timeout=BALE_LONG_POLL_SECONDS + 10)
     response.raise_for_status()
     data = response.json()
     if not data.get("ok"):
@@ -48,22 +57,16 @@ def send_text(chat_id, text):
     api("sendMessage", {"chat_id": chat_id, "text": text})
 
 
-def main():
-    if not TOKEN:
-        raise RuntimeError("BALE_TOKEN تنظیم نشده است.")
+def save_review_files(pending, reviewed):
+    with open(PENDING_FILE, "w", encoding="utf-8") as f:
+        json.dump(pending, f, ensure_ascii=False, indent=2)
+    with open(REVIEWED_FILE, "w", encoding="utf-8") as f:
+        json.dump(reviewed[-3000:], f, ensure_ascii=False, indent=2)
 
-    offset = read_offset()
-    result = api("getUpdates", params={"offset": offset, "timeout": 1, "limit": 100})
-    updates = result.get("result", [])
-    pending = load_json_list(PENDING_FILE)
-    reviewed = load_json_list(REVIEWED_FILE)
-    sent = load_state() or []
-    topics = load_topic_state()
-    changed = False
 
+def process_updates(updates, offset, pending, reviewed, sent, topics):
     for update in updates:
         update_id = int(update.get("update_id", 0))
-        offset = max(offset, update_id + 1)
         message = update.get("message") or {}
         text = (message.get("text") or "").strip()
         chat = message.get("chat") or {}
@@ -71,11 +74,18 @@ def main():
 
         # /start فقط شناسه گفت‌وگو را نشان می‌دهد؛ دسترسی مدیریتی ایجاد نمی‌کند.
         if text.startswith("/start") and chat_id:
-            send_text(chat_id, "ربات بررسی خبر فعال است. شناسه گفت‌وگوی شما:\n" + chat_id + "\nاین شناسه را به‌عنوان Secret با نام BALE_ADMIN_CHAT_ID در تنظیمات مخزن ثبت کنید. تا آن زمان دکمه‌های تأیید و رد غیرفعال می‌مانند.")
+            send_text(
+                chat_id,
+                "ربات بررسی خبر فعال است. شناسه گفت‌وگوی شما:\\n"
+                + chat_id
+                + "\\nاین شناسه را به‌عنوان Secret با نام BALE_ADMIN_CHAT_ID در تنظیمات مخزن ثبت کنید."
+            )
+            offset = max(offset, update_id + 1)
             continue
 
         callback = update.get("callback_query") or {}
         if not callback:
+            offset = max(offset, update_id + 1)
             continue
 
         callback_id = callback.get("id")
@@ -87,28 +97,38 @@ def main():
 
         if not ADMIN_CHAT_ID or callback_chat != ADMIN_CHAT_ID or sender_id != ADMIN_CHAT_ID:
             answer_callback(callback_id, "این دکمه فقط برای مدیر مجاز است.")
+            offset = max(offset, update_id + 1)
             continue
 
         if len(data) < 3 or data[:2] not in ("a:", "r:"):
             answer_callback(callback_id, "درخواست نامعتبر است.")
+            offset = max(offset, update_id + 1)
             continue
 
         short_id = data[2:]
         item = next((x for x in pending if x.get("short_id") == short_id), None)
         if not item:
             answer_callback(callback_id, "این خبر قبلاً بررسی شده یا در صف نیست.")
+            offset = max(offset, update_id + 1)
             continue
 
         news_id = item.get("news_id")
         news = item.get("news") or {}
+
         if data.startswith("a:"):
             if news_id not in sent:
+                # انتشار در کانال بلافاصله پس از دریافت callback انجام می‌شود.
+                # اگر ارسال شکست بخورد، update offset نمی‌گیرد و برای تلاش بعدی باقی می‌ماند.
                 send_news(news)
                 sent.append(news_id)
                 save_state(sent)
-                topics.append({"title": news.get("title", ""), "date_text": news.get("date_text", "")})
+                topics.append({
+                    "title": news.get("title", ""),
+                    "date_text": news.get("date_text", "")
+                })
                 save_topic_state(topics)
-            answer_callback(callback_id, "خبر با موفقیت منتشر شد.")
+
+            answer_callback(callback_id, "خبر در کانال منتشر شد.")
             print("خبر با تأیید مدیر منتشر شد:", news.get("title", ""))
         else:
             if news_id not in reviewed:
@@ -117,16 +137,57 @@ def main():
             print("خبر توسط مدیر رد شد:", news.get("title", ""))
 
         pending = [x for x in pending if x.get("news_id") != news_id]
-        changed = True
+        offset = max(offset, update_id + 1)
 
-    if changed:
-        with open(PENDING_FILE, "w", encoding="utf-8") as f:
-            json.dump(pending, f, ensure_ascii=False, indent=2)
-        with open(REVIEWED_FILE, "w", encoding="utf-8") as f:
-            json.dump(reviewed[-3000:], f, ensure_ascii=False, indent=2)
+    return offset, pending, reviewed
 
-    save_offset(offset)
-    print(f"بررسی به‌روزرسانی‌های بله تمام شد؛ {len(updates)} به‌روزرسانی دریافت شد.")
+
+def main():
+    if not TOKEN:
+        raise RuntimeError("BALE_TOKEN تنظیم نشده است.")
+
+    offset = read_offset()
+    pending = load_json_list(PENDING_FILE)
+    reviewed = load_json_list(REVIEWED_FILE)
+    sent = load_state() or []
+    topics = load_topic_state()
+
+    deadline = time.monotonic() + POLL_SECONDS
+    total_updates = 0
+    print(f"بررسی پیوسته دکمه‌های بله به مدت {POLL_SECONDS} ثانیه آغاز شد.")
+
+    while time.monotonic() < deadline:
+        try:
+            result = api(
+                "getUpdates",
+                params={
+                    "offset": offset,
+                    "timeout": BALE_LONG_POLL_SECONDS,
+                    "limit": 100
+                }
+            )
+            updates = result.get("result", [])
+            if not updates:
+                continue
+
+            offset, pending, reviewed = process_updates(
+                updates, offset, pending, reviewed, sent, topics
+            )
+            total_updates += len(updates)
+
+            # ابتدا تصمیم و صف را ذخیره می‌کنیم و در پایان offset را جلو می‌بریم؛
+            # این ترتیب احتمال از دست رفتن کلیک در صورت توقف ناگهانی را کم می‌کند.
+            save_review_files(pending, reviewed)
+            save_offset(offset)
+
+        except Exception as exc:
+            print("خطا در بررسی/انتشار فوری؛ تلاش دوباره:", exc)
+            time.sleep(5)
+
+    print(
+        f"بررسی پیوسته تمام شد؛ {total_updates} به‌روزرسانی پردازش شد. "
+        "هر تأیید موفق، همان لحظه به کانال ارسال شد."
+    )
 
 
 if __name__ == "__main__":
