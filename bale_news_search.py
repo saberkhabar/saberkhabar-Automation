@@ -17,11 +17,11 @@ from urllib.parse import urlparse, parse_qs, urljoin, quote_plus
 
 
 # =====================================================
-# نسخه 64 - پایش اختصاصی تعطیلی‌ها، جنگ و امنیت کشتیرانی
+# نسخه 65 - منابع خارجی متمرکز بر ایران، خاورمیانه و غرب آسیا
 # انتشار خودکار غیرفعال است.
 # =====================================================
 
-VERSION = 64
+VERSION = 65
 DAYS_BACK = 2
 MAX_ITEMS_PER_RSS = 8
 MAX_ITEMS_PER_BING = 5
@@ -65,44 +65,23 @@ RSS_SOURCES = {
     "اقتصادآنلاین (جست‌وجوی خبری)": "https://news.google.com/rss/search?q=site%3Aeghtesadonline.com&hl=fa&gl=IR&ceid=IR%3Afa",
     "زومیت (جست‌وجوی خبری)": "https://news.google.com/rss/search?q=site%3Azomit.ir&hl=fa&gl=IR&ceid=IR%3Afa",
     "دیجیاتو (جست‌وجوی خبری)": "https://news.google.com/rss/search?q=site%3Adigiato.com&hl=fa&gl=IR&ceid=IR%3Afa",
-    # پوشش جهان؛ منابع فارسی و رسانه‌های بین‌المللی
-    "BBC فارسی": "https://news.google.com/rss/search?q=site%3Abbc.com%2Fpersian&hl=fa&gl=IR&ceid=IR%3Afa",
-    "دویچه‌وله فارسی": "https://news.google.com/rss/search?q=site%3Adw.com%2Ffa-ir&hl=fa&gl=IR&ceid=IR%3Afa",
-    "رویترز (جست‌وجوی خبری)": "https://news.google.com/rss/search?q=site%3Areuters.com%2Fworld&hl=fa&gl=IR&ceid=IR%3Afa",
-    "آسوشیتدپرس (جست‌وجوی خبری)": "https://news.google.com/rss/search?q=site%3Aapnews.com&hl=fa&gl=IR&ceid=IR%3Afa",
-    "الجزیره (جست‌وجوی خبری)": "https://news.google.com/rss/search?q=site%3Aaljazeera.com&hl=fa&gl=IR&ceid=IR%3Afa",
-    # فیدهای مستقیم با توضیحات RSS معمولاً کامل‌تر از نتایج Google News هستند.
-    "BBC News - فید مستقیم": "https://feeds.bbci.co.uk/news/world/rss.xml",
-    "NPR - فید مستقیم": "https://feeds.npr.org/1001/rss.xml",
-    "France 24 - فید مستقیم": "https://www.france24.com/en/rss",
-    "Deutsche Welle - فید مستقیم": "https://rss.dw.com/rdf/rss-en-all",
-    "Al Jazeera - فید مستقیم": "https://www.aljazeera.com/xml/rss/all.xml",
-    # رسانه‌های معتبر آمریکا
-    "Associated Press - آمریکا": google_news_rss("site:apnews.com", "US"),
-    "The New York Times - آمریکا": google_news_rss("site:nytimes.com", "US"),
-    "The Washington Post - آمریکا": google_news_rss("site:washingtonpost.com", "US"),
-    "NPR - آمریکا": google_news_rss("site:npr.org", "US"),
-    "NBC News - آمریکا": google_news_rss("site:nbcnews.com", "US"),
-    "ABC News - آمریکا": google_news_rss("site:abcnews.go.com", "US"),
-    "CBS News - آمریکا": google_news_rss("site:cbsnews.com", "US"),
-    "CNN - آمریکا": google_news_rss("site:cnn.com", "US"),
-    # رسانه‌های بریتانیا
-    "BBC News - بریتانیا": google_news_rss("site:bbc.com/news", "GB"),
-    "The Guardian - بریتانیا": google_news_rss("site:theguardian.com", "GB"),
-    "Sky News - بریتانیا": google_news_rss("site:news.sky.com", "GB"),
-    "The Independent - بریتانیا": google_news_rss("site:independent.co.uk", "GB"),
-    "Financial Times - بریتانیا": google_news_rss("site:ft.com", "GB"),
-    # رسانه‌های اروپا
-    "Deutsche Welle - آلمان": google_news_rss("site:dw.com", "DE"),
-    "Der Spiegel - آلمان": google_news_rss("site:spiegel.de", "DE"),
-    "France 24 - فرانسه": google_news_rss("site:france24.com", "FR"),
-    "Euronews - اروپا": google_news_rss("site:euronews.com", "FR"),
-    "Politico Europe - اروپا": google_news_rss("site:politico.eu", "BE"),
-    "The Local - اروپا": google_news_rss("site:thelocal.com", "DE"),
-    # خبرهای فوری بین‌المللی از رسانه‌های معتبر
-    "خبر فوری آمریکا": google_news_rss("breaking news when:1d (site:apnews.com OR site:reuters.com OR site:cnn.com OR site:nbcnews.com)", "US"),
-    "خبر فوری بریتانیا": google_news_rss("breaking news when:1d (site:bbc.com OR site:theguardian.com OR site:news.sky.com)", "GB"),
-    "خبر فوری اروپا": google_news_rss("breaking news when:1d (site:dw.com OR site:france24.com OR site:euronews.com)", "DE"),
+    # رسانه‌های خارجی؛ فقط جست‌وجوی هدفمند درباره ایران، خاورمیانه و غرب آسیا
+    "BBC فارسی - ایران و منطقه": "https://news.google.com/rss/search?q=site%3Abbc.com%2Fpersian+(Iran+OR+Middle+East+OR+Israel+OR+Gaza+OR+Lebanon+OR+Syria+OR+Iraq+OR+Yemen)&hl=fa&gl=IR&ceid=IR%3Afa",
+    "دویچه‌وله فارسی - ایران و منطقه": "https://news.google.com/rss/search?q=site%3Adw.com%2Ffa-ir+(Iran+OR+Middle+East+OR+Israel+OR+Gaza+OR+Lebanon+OR+Syria+OR+Iraq+OR+Yemen)&hl=fa&gl=IR&ceid=IR%3Afa",
+    "رویترز - ایران و خاورمیانه": google_news_rss('site:reuters.com (Iran OR "Middle East" OR Israel OR Gaza OR Lebanon OR Syria OR Iraq OR Yemen OR "Strait of Hormuz" OR Gulf)', "US"),
+    "آسوشیتدپرس - ایران و خاورمیانه": google_news_rss('site:apnews.com (Iran OR "Middle East" OR Israel OR Gaza OR Lebanon OR Syria OR Iraq OR Yemen OR "Strait of Hormuz" OR Gulf)', "US"),
+    "الجزیره - ایران و خاورمیانه": google_news_rss('site:aljazeera.com (Iran OR "Middle East" OR Israel OR Gaza OR Lebanon OR Syria OR Iraq OR Yemen OR "Strait of Hormuz" OR Gulf)', "QA"),
+    "فرانس ۲۴ - ایران و خاورمیانه": google_news_rss('site:france24.com (Iran OR "Middle East" OR Israel OR Gaza OR Lebanon OR Syria OR Iraq OR Yemen OR "Strait of Hormuz")', "FR"),
+    "بی‌بی‌سی انگلیسی - ایران و منطقه": google_news_rss('site:bbc.com/news (Iran OR "Middle East" OR Israel OR Gaza OR Lebanon OR Syria OR Iraq OR Yemen OR "Strait of Hormuz")', "GB"),
+    "گاردین - ایران و خاورمیانه": google_news_rss('site:theguardian.com (Iran OR "Middle East" OR Israel OR Gaza OR Lebanon OR Syria OR Iraq OR Yemen OR "Strait of Hormuz")', "GB"),
+    "فایننشال تایمز - ایران و منطقه": google_news_rss('site:ft.com (Iran OR "Middle East" OR Israel OR Gaza OR Lebanon OR Syria OR Iraq OR Yemen OR Gulf)', "GB"),
+    "دویچه‌وله انگلیسی - ایران و منطقه": google_news_rss('site:dw.com (Iran OR "Middle East" OR Israel OR Gaza OR Lebanon OR Syria OR Iraq OR Yemen OR Gulf)', "DE"),
+    "اسکای‌نیوز - ایران و خاورمیانه": google_news_rss('site:news.sky.com (Iran OR "Middle East" OR Israel OR Gaza OR Lebanon OR Syria OR Iraq OR Yemen OR "Strait of Hormuz")', "GB"),
+    "فرانس‌پرس - ایران و منطقه": google_news_rss('site:afp.com (Iran OR "Middle East" OR Israel OR Gaza OR Lebanon OR Syria OR Iraq OR Yemen)', "FR"),
+    "میدل‌ایست‌آی - غرب آسیا": google_news_rss('site:middleeasteye.net (Iran OR Israel OR Gaza OR Lebanon OR Syria OR Iraq OR Yemen OR Gulf OR Turkey)', "GB"),
+    "المانیتور - غرب آسیا": google_news_rss('site:al-monitor.com (Iran OR Israel OR Gaza OR Lebanon OR Syria OR Iraq OR Yemen OR Gulf OR Turkey)', "US"),
+    "عرب‌نیوز - کشورهای منطقه": google_news_rss('site:arabnews.com (Iran OR Saudi OR UAE OR Qatar OR Bahrain OR Kuwait OR Oman OR Yemen OR Iraq OR Syria OR Lebanon)', "SA"),
+
 }
 
 TELEGRAM_CHANNELS = {
@@ -110,18 +89,29 @@ TELEGRAM_CHANNELS = {
 }
 
 BING_QUERIES = [
+    # خبرهای سراسری ایران و اطلاعیه‌های داخلی
     "آخرین اخبار مهم ایران",
-    "مهمترین اخبار جهان",
-    "اخبار اقتصاد ایران و جهان",
-    "اخبار علم فناوری و سلامت",
-    "اخبار ورزشی ایران و جهان",
+    "اخبار اقتصاد ایران",
     "اخبار جامعه و حوادث ایران",
+    "تحولات سیاسی و بین المللی ایران",
     "تحولات سیاسی و بین المللی خاورمیانه",
     # پایش مستقل اطلاعیه‌های تعطیلی و تغییر فعالیت دستگاه‌ها
     "تعطیلی فردا ادارات ایران اطلاعیه رسمی",
     "تعطیلی ادارات فردا استانداری دولت",
     "تعطیلی مدارس دانشگاه‌ها بانک‌ها فردا ایران",
     "تعطیلی ادارات استان‌ها فردا امروز",
+    # پوشش خارجی هدفمند: ایران، خاورمیانه و غرب آسیا
+    "Iran latest developments international media Reuters AP BBC",
+    "Middle East latest news Israel Gaza Lebanon Syria Iraq Yemen",
+    "West Asia Iran Gulf states Turkey Iraq Syria latest developments",
+    "Strait of Hormuz Persian Gulf shipping oil tanker maritime security",
+    "Iran nuclear diplomacy sanctions negotiations international media",
+    "Israel Palestine Gaza ceasefire regional developments",
+    "Lebanon Hezbollah Israel border developments latest",
+    "Syria Iraq political security developments latest",
+    "Yemen Red Sea Houthi shipping developments latest",
+    "Saudi Arabia UAE Qatar Gulf diplomacy energy latest",
+    "Afghanistan Pakistan Iran regional security diplomacy latest",
     # پایش مستقل جنگ، تحولات امنیتی و دیپلماتیک ایران
     "آخرین تحولات جنگ ایران حمله آتش بس پاسخ رسمی",
     "تحولات نظامی و دیپلماتیک ایران اسرائیل آمریکا",
@@ -131,7 +121,7 @@ BING_QUERIES = [
     "حادثه نفتکش خلیج فارس تنگه هرمز",
     "Strait of Hormuz tanker incident explosion fire",
     "Hormuz shipping disruption maritime security",
-]
+
 
 LOCAL_WORDS = [
     "شفت", "شهرستان شفت",
@@ -1152,9 +1142,43 @@ def is_international_source(name):
         "خبر فوری آمریکا", "خبر فوری بریتانیا", "خبر فوری اروپا",
         "رویترز", "reuters", "الجزیره", "al jazeera", "آسوشیتدپرس",
         "world", "international", "europe", "united states", "uk news",
-        "آمریکا", "بریتانیا", "اروپا", "جهان"
+        "middle east", "west asia", "reuters", "associated press",
+        "al jazeera", "france 24", "afp", "middle east eye", "al-monitor",
+        "arab news", "bbc فارسی", "دویچه وله فارسی",
+        "آمریکا", "بریتانیا", "اروپا", "جهان", "خاورمیانه", "غرب آسیا"
     )
     return any(normalize_text(marker) in source for marker in markers)
+
+
+def is_relevant_external_region(news):
+    """Keep foreign-media stories only when they materially concern Iran or West Asia."""
+    text = normalize_text(
+        (news.get("title", "") or "") + " " + (news.get("description", "") or "")
+    )
+    regional_markers = (
+        # ایران و خلیج فارس
+        "iran", "iranian", "tehran", "isfahan", "persian gulf", "gulf states",
+        "strait of hormuz", "gulf of oman", "iran nuclear", "iran sanctions",
+        "ایران", "ایرانی", "تهران", "اصفهان", "خلیج فارس", "تنگه هرمز",
+        "دریای عمان", "تحریم ایران", "مذاکرات هسته ای",
+        # شام و شرق مدیترانه
+        "middle east", "west asia", "levant", "israel", "palestine",
+        "palestinian", "gaza", "west bank", "lebanon", "beirut", "hezbollah",
+        "syria", "damascus", "iraq", "baghdad", "kurdistan", "jordan",
+        "یمن", "حوثی", "دریای سرخ", "خلیج عدن",
+        "خاورمیانه", "غرب آسیا", "اسرائیل", "فلسطین", "غزه",
+        "کرانه باختری", "لبنان", "بیروت", "حزب الله", "سوریه",
+        "دمشق", "عراق", "بغداد", "اقلیم کردستان", "اردن",
+        # شبه‌جزیره عربستان و کشورهای خلیج فارس
+        "saudi arabia", "riyadh", "united arab emirates", "uae", "abu dhabi",
+        "qatar", "doha", "bahrain", "kuwait", "oman", "muscat", "yemen",
+        "عربستان", "ریاض", "امارات", "ابوظبی", "قطر", "دوحه",
+        "بحرین", "کویت", "عمان", "مسقط",
+        # ترکیه، افغانستان و پاکستان در پیوند با تحولات منطقه
+        "turkey", "turkiye", "ankara", "afghanistan", "pakistan",
+        "ترکیه", "آنکارا", "افغانستان", "پاکستان",
+    )
+    return any(normalize_text(marker) in text for marker in regional_markers)
 
 
 def classify_news_region(news):
@@ -1183,8 +1207,15 @@ def classify_news_region(news):
         "آمریکا", "ایالات متحده", "بریتانیا", "انگلیس", "فرانسه",
         "آلمان", "اوکراین", "روسیه", "چین", "ژاپن", "هند",
         "اسرائیل", "فلسطین", "غزه", "سازمان ملل", "اتحادیه اروپا",
+        "لبنان", "سوریه", "عراق", "یمن", "عربستان", "امارات",
+        "قطر", "بحرین", "کویت", "عمان", "اردن", "ترکیه",
+        "افغانستان", "پاکستان", "خاورمیانه", "غرب آسیا", "تنگه هرمز",
         "united states", "britain", "france", "germany", "ukraine",
-        "russia", "china", "japan", "india", "european union"
+        "russia", "china", "japan", "india", "european union",
+        "lebanon", "syria", "iraq", "yemen", "saudi arabia",
+        "united arab emirates", "qatar", "bahrain", "kuwait", "oman",
+        "jordan", "turkey", "afghanistan", "pakistan", "middle east",
+        "west asia", "strait of hormuz"
     )
     has_iran = any(normalize_text(marker) in text for marker in iran_markers)
     has_world = any(normalize_text(marker) in text for marker in world_markers)
@@ -1999,6 +2030,10 @@ def rank_and_select_news(news_list):
             reasons.append("کاهش اولویت سخنرانی یا محتوای تشریفاتیِ فاقد خروجی مشخص")
         if any(normalize_text(marker) in normalized_title_text for marker in hard_exclude_markers):
             item["selection_excluded"] = "محتوای برنامه‌ای، مصاحبه‌ای، معرفی کتاب یا بسته خبریِ بدون خبر مستقل"
+        elif is_international_source(
+            (item.get("feed_source", "") or "") + " " + (item.get("source", "") or "")
+        ) and not is_relevant_external_region(item):
+            item["selection_excluded"] = "خبر رسانه خارجی خارج از محدوده ایران، خاورمیانه و غرب آسیا"
         else:
             item["selection_excluded"] = ""
         item["trend_score"] = score
