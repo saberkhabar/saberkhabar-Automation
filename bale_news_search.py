@@ -1981,9 +1981,9 @@ def rank_and_select_news(news_list):
     # حدنصاب کمی پایین‌تر است اما با کلیدواژه‌های مشخص خبری کنترل می‌شود.
     # کمی پایین‌تر آوردن حدنصاب ایران کمک می‌کند خبرهای مهم داخلی
     # صرفاً به‌خاطر توضیح کوتاه‌تر RSS از رقابت حذف نشوند.
-    minimum_score_iran = 46
+    minimum_score_iran = 44
     # حدنصاب خبرهای خارجی نیز کمی افزایش یافت تا خبرهای کم‌اهمیت وارد فهرست نشوند.
-    minimum_score_world = 42
+    minimum_score_world = 40
 
     def required_score(item):
         if item.get("trend_region") == "جهان":
