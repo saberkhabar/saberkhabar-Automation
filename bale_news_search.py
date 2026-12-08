@@ -2006,9 +2006,41 @@ def rank_and_select_news(news_list):
         item["trend_region"] = classify_news_region(item)
         ranked.append(item)
 
+    # انتخاب تحریریه‌ای: اهمیت رویداد مقدم بر امتیاز توجه الگوریتمی است.
+    # امتیاز احتمالی فقط برای گزارش‌گیری باقی می‌ماند و رتبه انتشار را تعیین نمی‌کند.
+    def editorial_priority(item):
+        content = normalize_text(
+            (item.get("title", "") or "") + " " + (item.get("description", "") or "")
+        )
+        urgent_markers = (
+            "فوری", "تعطیلی سراسری", "تعطیلی ادارات", "تعطیلی مدارس",
+            "تنگه هرمز", "نفتکش", "انفجار نفتکش", "حادثه دریایی",
+            "حمله به ایران", "حمله ایران", "جنگ ایران", "درگیری ایران",
+            "آتش بس", "زلزله", "سیل", "انفجار", "آتش سوزی",
+            "ترور", "بازداشت", "استعفا", "برکناری", "حکم دادگاه",
+            "تحریم جدید", "توافق مهم", "انتخابات", "بحران"
+        )
+        major_markers = (
+            "تصویب", "ابلاغ", "لغو", "آغاز عملیات", "عملیات نظامی",
+            "توافق", "مذاکرات", "اعلام کرد", "هشدار", "افزایش قیمت",
+            "کاهش قیمت", "نرخ ارز", "تورم", "بودجه", "تصمیم دولت",
+            "پارلمان", "رئیس جمهور", "نخست وزیر", "وزیر", "دادگاه",
+            "پرتاب", "کشف علمی", "دستاورد علمی", "هوش مصنوعی",
+            "فناوری", "فضا", "قهرمان", "قهرمانی", "رکورد جهانی",
+            "آلودگی", "تغییرات اقلیمی", "سلامت عمومی"
+        )
+        if any(normalize_text(marker) in content for marker in urgent_markers):
+            return 3
+        if any(normalize_text(marker) in content for marker in major_markers):
+            return 2
+        if item.get("trend_region") in ("ایران", "جهان"):
+            return 1
+        return 0
+
     ranked.sort(
         key=lambda item: (
-            item.get("trend_score", 0),
+            editorial_priority(item),
+            related_source_count(item, news_list),
             item.get("date") or datetime.min.replace(tzinfo=timezone.utc)
         ),
         reverse=True
@@ -2082,8 +2114,8 @@ def rank_and_select_news(news_list):
         if len(description) < minimum_description and not urgent and not (has_news_signal and len(description) >= 45):
             excluded_short_text += 1
             continue
-        if item.get("trend_score", 0) < required_score(item):
-            continue
+        # حدنصاب امتیاز الگوریتمی حذف شد؛ انتخاب نهایی بر اساس اهمیت رویداد،
+        # تازگی و تأیید چندمنبعی انجام می‌شود، نه عدد توجه احتمالی.
         eligible.append(item)
 
     print(
