@@ -322,7 +322,7 @@ def make_caption(news):
 
     # امضای ثابت کانال در انتهای همه خبرها
     def build_caption(body):
-        result = f"📢 <strong>{html.escape(title)}</strong>"
+        result = f"📢 <b>{html.escape(title)}</b>"
         if body:
             result += "\n\n" + html.escape(body)
         result += "\n\n📡 <b>نبض خبر</b>\n🔗 ble.ir/nbzkhabar"
