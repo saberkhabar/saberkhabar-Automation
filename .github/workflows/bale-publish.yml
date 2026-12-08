@@ -1,6 +1,8 @@
 name: Bale News Auto Publish
 
 on:
+  schedule:
+    - cron: "*/20 * * * *"
   workflow_dispatch:
     inputs:
       publish:
@@ -41,7 +43,7 @@ jobs:
         env:
           BALE_TOKEN: ${{ secrets.BALE_TOKEN }}
           PUBLISH_ENABLED: "false"
-          REVIEW_ENABLED: ${{ inputs.review }}
+          REVIEW_ENABLED: "true"
           BALE_ADMIN_CHAT_ID: ${{ secrets.BALE_ADMIN_CHAT_ID }}
         run: python bale_publish.py
 
