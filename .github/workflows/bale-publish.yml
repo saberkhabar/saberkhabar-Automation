@@ -54,5 +54,14 @@ jobs:
           git add sent_news.json sent_topics.json pending_news.json reviewed_news.json
           if ! git diff --cached --quiet; then
             git commit -m "Save published news history"
-            git push
+            for attempt in 1 2 3; do
+            git pull --rebase origin main
+            if git push; then
+              exit 0
+            fi
+            echo "Push attempt $attempt failed; retrying after fetching latest main."
+            sleep 2
+          done
+          echo "Unable to save workflow state after 3 attempts."
+          exit 1
           fi
