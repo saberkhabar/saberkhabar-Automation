@@ -286,11 +286,11 @@ def clean_publication_attribution(text):
         r"Anadolu|آناتولی|TASS|تاس|RT|Russia\s+Today)"
     )
     patterns = (
-        rf"(?<!\w)(?:خبرگزاری|پایگاه\s+خبری|منبع(?:\s+خبر)?)\s+{outlets}\s*[:،؛-]?\s*",
         rf"(?<!\w)(?:به\s+گزارش|بر\s+اساس\s+گزارش|به\s+نقل\s+از|طبق\s+گزارش|"
         rf"به\s+نوشته|بنا\s+بر\s+گزارش)\s+{outlets}\s*[،؛,:-]?\s*",
         rf"(?<!\w){outlets}\s+(?:گزارش\s+داد(?:ه)?|اعلام\s+کرد(?:ه)?|نوشت|خبر\s+داد|"
         rf"منتشر\s+کرد(?:ه)?|reported|reports|says|said|writes)\s*[:،؛,:-]?\s*",
+        rf"(?<!\w)(?:خبرگزاری|پایگاه\s+خبری|منبع(?:\s+خبر)?)\s+{outlets}\s*[:،؛-]?\s*",
         rf"(?<!\w)(?:در\s+)?(?:گفت[‌ ]?وگو|مصاحبه)\s+با\s+{outlets}",
         rf"(?<!\w)(?:منبع(?:\s+خبر)?|source)\s*[:：-]\s*{outlets}\s*",
         rf"\s*[（(]\s*{outlets}\s*[）)]",
