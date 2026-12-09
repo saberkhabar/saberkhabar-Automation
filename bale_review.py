@@ -16,7 +16,7 @@ OFFSET_FILE = "review_updates.json"
 
 # GitHub Actions زمان‌بندی را هر ۵ دقیقه اجرا می‌کند؛ در هر اجرا،
 # به‌جای یک بار بررسی، تقریباً تمام فاصلهٔ پنج‌دقیقه‌ای را پیوسته منتظر فشردن دکمه‌ها می‌مانیم.
-POLL_SECONDS = 260
+POLL_SECONDS = 240
 BALE_LONG_POLL_SECONDS = 10
 
 
@@ -128,6 +128,8 @@ def process_updates(updates, offset, pending, reviewed, sent, topics):
                 })
                 save_topic_state(topics)
 
+            if news_id not in reviewed:
+                reviewed.append(news_id)
             answer_callback(callback_id, "خبر در کانال منتشر شد.")
             print("خبر با تأیید مدیر منتشر شد:", news.get("title", ""))
         else:
