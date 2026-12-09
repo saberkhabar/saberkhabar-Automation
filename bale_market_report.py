@@ -110,18 +110,8 @@ def build_message(payload, items):
         if row:
             lines.append(row)
 
-    generated = parse_time(payload.get("generated_utc"))
-    if generated is None:
-        update_times = [parse_time(item.get("updated_utc")) for item in items.values()]
-        update_times = [value for value in update_times if value is not None]
-        generated = max(update_times) if update_times else None
-    if generated is not None:
-        local_time = generated.astimezone(TEHRAN)
-        lines.append(f"🕒 زمان به‌روزرسانی داده‌ها: {local_time:%H:%M}")
-
     lines.extend([
         "━━━━━━━━━━━━━━",
-        "🔎 منبع نرخ‌ها: NerkhAra | https://nerkhara.com",
         "📡 *نبض خبر*  | ble.ir/nbzkhabar",
     ])
     return "\n\n".join(lines)
