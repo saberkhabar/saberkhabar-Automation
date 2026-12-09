@@ -3,7 +3,6 @@ import os
 import json
 import hashlib
 import time
-import html
 from datetime import date, datetime
 import requests
 from difflib import SequenceMatcher
@@ -107,7 +106,7 @@ def queue_for_review(news, news_id):
     ]]}
     response = requests.post(
         f"{BASE_URL}/sendMessage",
-        json={"chat_id": admin_chat_id, "text": make_caption(news), "parse_mode": "HTML", "reply_markup": keyboard},
+        json={"chat_id": admin_chat_id, "text": make_caption(news), "reply_markup": keyboard},
         timeout=30
     )
     result = response.json()
@@ -270,35 +269,51 @@ def translate_long_text(text):
 
 
 def clean_publication_attribution(text):
-    """Remove publisher/source names and explicit attribution wording from captions."""
+    """Remove explicit publisher/source attributions without deleting story subjects."""
     text = (text or "").strip()
     outlets = (
         r"(?:خبرگزاری\s+)?(?:ایرنا|IRNA|ایسنا|ISNA|فارس|Fars|مهر|Mehr|تسنیم|Tasnim|"
-        r"ایلنا|ILNA|باشگاه\s+خبرنگاران\s+جوان|صداوسیما|IRIB|"
-        r"Reuters|رویترز|Associated\s+Press|AP\s+News|BBC(?:\s+News)?|CNN|"
-        r"The\s+Guardian|Sky\s+News|NPR|France\s+24|Euronews|Deutsche\s+Welle)"
-    )
-    text = re.sub(
-        rf"(?<!\w)(خبر|گزارش|بیانیه)\s+را\s+{outlets}\s+منتشر\s+کرد(?:ه)?",
-        r"\1 منتشر شد", text, flags=re.IGNORECASE
+        r"ایلنا|ILNA|رکنا|خبرآنلاین|همشهری آنلاین|تابناک|انتخاب|عصر ایران|"
+        r"اقتصادآنلاین|تجارت نیوز|دنیای اقتصاد|باشگاه خبرنگاران جوان|"
+        r"صداوسیما|سازمان صدا و سیما|شبکه خبر|دانشجو|ایسکانیوز|"
+        r"Reuters|رویترز|Associated\s+Press|AP\s+News|AFP|خبرگزاری فرانسه|"
+        r"BBC(?:\s+News)?|بی‌بی‌سی|CNN|The\s+Guardian|گاردین|Sky\s+News|"
+        r"NPR|France\s+24|Euronews|Deutsche\s+Welle|DW|Bloomberg|بلومبرگ|"
+        r"Financial\s+Times|فایننشال تایمز|The\s+New\s+York\s+Times|"
+        r"نیویورک تایمز|The\s+Washington\s+Post|واشنگتن پست|"
+        r"CNBC|NBC|ABC\s+News|CBS\s+News|Politico|Axios|"
+        r"Al\s+Jazeera|الجزیره|Middle\s+East\s+Eye|Al-Monitor|"
+        r"Anadolu|آناتولی|TASS|تاس|RT|Russia\s+Today)"
     )
     patterns = (
-        rf"(?<!\w)(?:به\s+گزارش|بر\s+اساس\s+گزارش|به\s+نقل\s+از|طبق\s+گزارش)\s+{outlets}\s*[،؛,:-]?\s*",
-        rf"(?<!\w){outlets}\s+(?:گزارش\s+داد(?:ه)?|اعلام\s+کرد(?:ه)?|نوشت|خبر\s+داد|reported|says|said|writes)\s*[:،؛,:-]?\s*",
+        rf"(?<!\w)(?:به\s+گزارش|بر\s+اساس\s+گزارش|به\s+نقل\s+از|طبق\s+گزارش|"
+        rf"به\s+نوشته|بنا\s+بر\s+گزارش)\s+{outlets}\s*[،؛,:-]?\s*",
+        rf"(?<!\w){outlets}\s+(?:گزارش\s+داد(?:ه)?|اعلام\s+کرد(?:ه)?|نوشت|خبر\s+داد|"
+        rf"منتشر\s+کرد(?:ه)?|reported|reports|says|said|writes)\s*[:،؛,:-]?\s*",
         rf"(?<!\w)(?:در\s+)?(?:گفت[‌ ]?وگو|مصاحبه)\s+با\s+{outlets}",
+        rf"(?<!\w)(?:منبع(?:\s+خبر)?|source)\s*[:：-]\s*{outlets}\s*",
         rf"\s*[（(]\s*{outlets}\s*[）)]",
-        rf"(?<!\w){outlets}(?!\w)",
+        rf"\s*[-|–—]\s*{outlets}\s*$",
     )
     for pattern in patterns:
         text = re.sub(pattern, " ", text, flags=re.IGNORECASE)
-    text = re.sub(r"(?<!\w)(?:به\s+گزارش|بر\s+اساس\s+گزارش|به\s+نقل\s+از|طبق\s+گزارش)(?=\s|[،؛,:.]|$)", " ", text)
-    text = re.sub(r"(?<!\w)(?:توسط|در\s+گزارش)\s*(?=[،؛,:.]|$)", " ", text)
     text = re.sub(r"[ \t]{2,}", " ", text)
     text = re.sub(r"\s+([،؛,.!?؟])", r"\1", text)
     text = re.sub(r"([،؛])\s*([،؛])", r"\1", text)
     text = re.sub(r"\s{2,}", " ", text)
-    return text.strip()
+    return text.strip(" \t،؛:|-–—")
 
+
+def bale_plain_text(text):
+    """Keep ordinary text from accidentally activating Bale Markdown formatting."""
+    return (
+        (text or "")
+        .replace("\\", "／")
+        .replace("*", "＊")
+        .replace("_", "＿")
+        .replace("[", "［")
+        .replace("]", "］")
+    )
 
 def headline_emoji(title, description=""):
     """Choose a restrained topic emoji to make the headline easier to scan."""
@@ -323,14 +338,7 @@ def make_caption(news):
     description = (news.get("description", "") or "").strip()
     title = make_complete_title(news.get("title", ""), description)
     title = title.replace("یادواره شهدای خانگی", "یادواره خانگی شهدا")
-    # نام رسانه‌ای که گاهی به انتهای تیتر RSS اضافه می‌شود حذف شود.
-    title = re.sub(
-        r"\s*[-|–—]\s*(Reuters|AP News|Associated Press|BBC News|CNN|The Guardian|Sky News|NPR|"
-        r"The New York Times|The Washington Post|France 24|Euronews|Deutsche Welle)\s*$",
-        "",
-        title,
-        flags=re.I
-    )
+    title = clean_publication_attribution(title)
     title = trim_at_sentence(title, 180)
     description = clean_publication_attribution(trim_at_sentence(description, 850))
 
@@ -342,10 +350,10 @@ def make_caption(news):
     # امضای ثابت کانال در انتهای همه خبرها
     def build_caption(body):
         emoji = headline_emoji(title, body)
-        result = f"{emoji} <b>{html.escape(title)}</b>"
+        result = f"{emoji} *{bale_plain_text(title)}* "
         if body:
-            result += "\n\n" + html.escape(body)
-        result += "\n\n📡 <b>نبض خبر</b>\n🔗 ble.ir/nbzkhabar"
+            result += "\n\n" + bale_plain_text(body)
+        result += "\n\n📡 *نبض خبر* \n🔗 ble.ir/nbzkhabar
         return result
 
     caption = build_caption(description)
@@ -377,7 +385,7 @@ def send_news(news):
                 raise ValueError("فایل تصویر معتبر نیست.")
             response = requests.post(
                 f"{BASE_URL}/sendPhoto",
-                data={"chat_id": CHANNEL, "caption": caption, "parse_mode": "HTML"},
+                data={"chat_id": CHANNEL, "caption": caption},
                 files={"photo": ("news-image", img.content, content_type)},
                 timeout=60
             )
@@ -391,7 +399,7 @@ def send_news(news):
 
     response = requests.post(
         f"{BASE_URL}/sendMessage",
-        json={"chat_id": CHANNEL, "text": caption, "parse_mode": "HTML"},
+        json={"chat_id": CHANNEL, "text": caption},
         timeout=30
     )
     result = response.json()
