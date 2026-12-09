@@ -55,13 +55,13 @@ jobs:
           if ! git diff --cached --quiet; then
             git commit -m "Save published news history"
             for attempt in 1 2 3; do
-            git pull --rebase origin main
-            if git push; then
-              exit 0
-            fi
-            echo "Push attempt $attempt failed; retrying after fetching latest main."
-            sleep 2
-          done
-          echo "Unable to save workflow state after 3 attempts."
-          exit 1
+              git pull --rebase origin main
+              if git push; then
+                exit 0
+              fi
+              echo "Push attempt $attempt failed; retrying after fetching latest main."
+              sleep 2
+            done
+            echo "Unable to save workflow state after 3 attempts."
+            exit 1
           fi
