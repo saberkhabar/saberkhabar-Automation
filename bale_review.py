@@ -15,8 +15,8 @@ REVIEWED_FILE = "reviewed_news.json"
 OFFSET_FILE = "review_updates.json"
 
 # GitHub Actions زمان‌بندی را هر ۵ دقیقه اجرا می‌کند؛ در هر اجرا،
-# به‌جای یک بار بررسی، چند دقیقه پیوسته منتظر فشردن دکمه‌ها می‌مانیم.
-POLL_SECONDS = 200
+# به‌جای یک بار بررسی، تقریباً تمام فاصلهٔ پنج‌دقیقه‌ای را پیوسته منتظر فشردن دکمه‌ها می‌مانیم.
+POLL_SECONDS = 260
 BALE_LONG_POLL_SECONDS = 10
 
 
