@@ -354,7 +354,7 @@ def make_caption(news):
         result = f"{emoji} *{bale_plain_text(title)}* "
         if body:
             result += "\n\n" + bale_plain_text(body)
-        result += "\n\n📡 *نبض خبر* \n🔗 ble.ir/nbzkhabar
+        result += "\\n\\n📡 *نبض خبر* \\n🔗 ble.ir/nbzkhabar
         return result
 
     caption = build_caption(description)
