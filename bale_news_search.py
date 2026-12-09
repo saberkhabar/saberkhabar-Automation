@@ -65,6 +65,13 @@ RSS_SOURCES = {
     "اقتصادآنلاین (جست‌وجوی خبری)": "https://news.google.com/rss/search?q=site%3Aeghtesadonline.com&hl=fa&gl=IR&ceid=IR%3Afa",
     "زومیت (جست‌وجوی خبری)": "https://news.google.com/rss/search?q=site%3Azomit.ir&hl=fa&gl=IR&ceid=IR%3Afa",
     "دیجیاتو (جست‌وجوی خبری)": "https://news.google.com/rss/search?q=site%3Adigiato.com&hl=fa&gl=IR&ceid=IR%3Afa",
+    # سوژه‌های عمومیِ جذاب: علم، کشفیات، اتفاقات غیرمعمول، سبک زندگی و ورزش
+    "علم و کشفیات جالب": google_news_rss('(علم OR کشف OR پژوهش OR فضا OR ناسا OR فناوری) (عجیب OR جدید OR رکورد OR شگفت انگیز OR کشف)', "IR", "fa"),
+    "اتفاقات عجیب و جالب": google_news_rss('("اتفاق عجیب" OR "ماجرای عجیب" OR "رکورد جهانی" OR "نجات معجزه آسا" OR "کشف جالب")', "IR", "fa"),
+    "فناوری و هوش مصنوعی": google_news_rss('("هوش مصنوعی" OR فناوری OR ربات OR موبایل OR اینترنت) (معرفی OR رونمایی OR قابلیت OR کشف OR تغییر)', "IR", "fa"),
+    "جامعه و زندگی روزمره": google_news_rss('(جامعه OR زندگی OR آموزش OR سلامت OR محیط زیست) (تصمیم OR تغییر OR هشدار OR طرح OR اتفاق)', "IR", "fa"),
+    "ورزش و رکوردها": google_news_rss('(ورزش OR فوتبال OR المپیک OR قهرمانی OR رکورد ورزشی) (قهرمان OR رکورد OR نتیجه OR انتقال)', "IR", "fa"),
+    "علم و فناوری جهان": google_news_rss('science technology discovery space unusual record breakthrough', "US", "en"),
     # رسانه‌های خارجی؛ فقط جست‌وجوی هدفمند درباره ایران، خاورمیانه و غرب آسیا
     "BBC فارسی - ایران و منطقه": "https://news.google.com/rss/search?q=site%3Abbc.com%2Fpersian+(Iran+OR+Middle+East+OR+Israel+OR+Gaza+OR+Lebanon+OR+Syria+OR+Iraq+OR+Yemen)&hl=fa&gl=IR&ceid=IR%3Afa",
     "دویچه‌وله فارسی - ایران و منطقه": "https://news.google.com/rss/search?q=site%3Adw.com%2Ffa-ir+(Iran+OR+Middle+East+OR+Israel+OR+Gaza+OR+Lebanon+OR+Syria+OR+Iraq+OR+Yemen)&hl=fa&gl=IR&ceid=IR%3Afa",
@@ -121,6 +128,15 @@ BING_QUERIES = [
     "حادثه نفتکش خلیج فارس تنگه هرمز",
     "Strait of Hormuz tanker incident explosion fire",
     "Hormuz shipping disruption maritime security",
+    # سوژه‌های جذاب و عمومی برای تنوع محتوای کانال
+    "اتفاقات عجیب و جالب امروز جهان کشف رکورد",
+    "کشف علمی جدید فضا ناسا سیاره جدید",
+    "هوش مصنوعی فناوری جدید رونمایی قابلیت",
+    "رکوردهای عجیب جهان اتفاقات غیرمنتظره",
+    "خبرهای جالب اجتماعی محیط زیست حیوانات",
+    "آخرین اخبار ورزشی نتایج قهرمانی رکورد",
+    "science discovery strange unusual world record",
+    "latest technology artificial intelligence breakthrough",
 
 ]
 
@@ -1713,7 +1729,10 @@ VIRAL_KEYWORDS = (
     "تورم", "قیمت", "بنزین", "دلار", "اقتصاد", "هوش مصنوعی",
     "فناوری", "کشف", "درمان", "واکسن", "قهرمان", "فینال",
     "جام جهانی", "رکورد", "ناسا", "فضا", "گوگل", "اپل",
-    "تغییر بزرگ", "تصویب", "لغو", "اعلام شد"
+    "تغییر بزرگ", "تصویب", "لغو", "اعلام شد", "عجیب", "باورنکردنی",
+    "شگفت انگیز", "رکورد جهانی", "کشف تازه", "برای نخستین بار",
+    "نجات", "حیوانات", "محیط زیست", "ربات", "فضاپیما", "سیاره",
+    "آزمایش موفق", "اختراع", "رونمایی", "قابلیت جدید"
 )
 TOPIC_KEYWORDS = (
     "سیاست", "اقتصاد", "فناوری", "علم", "سلامت", "ورزش",
@@ -2065,7 +2084,10 @@ def rank_and_select_news(news_list):
             "پارلمان", "رئیس جمهور", "نخست وزیر", "وزیر", "دادگاه",
             "پرتاب", "کشف علمی", "دستاورد علمی", "هوش مصنوعی",
             "فناوری", "فضا", "قهرمان", "قهرمانی", "رکورد جهانی",
-            "آلودگی", "تغییرات اقلیمی", "سلامت عمومی"
+            "آلودگی", "تغییرات اقلیمی", "سلامت عمومی",
+            "کشف تازه", "کشف عجیب", "رکورد جهانی", "برای نخستین بار",
+            "اختراع جدید", "هوش مصنوعی", "نجات حیوان", "گونه جدید",
+            "ماموریت فضایی", "سیاره جدید", "فناوری جدید"
         )
         if any(normalize_text(marker) in content for marker in urgent_markers):
             return 3
