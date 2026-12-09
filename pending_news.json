@@ -2395,5 +2395,48 @@
       ],
       "trend_region": "ایران"
     }
+  },
+  {
+    "news_id": "2e369866b44e70a4aa2d07254726c42c2c36de043e9a59c2e132dd4fcc07e620",
+    "short_id": "2e369866b44e70a4",
+    "news": {
+      "title": "خشم ترامپ از افزایش نرخ بهره در آمریکا و ادعای محبوبیت ۹۹ درصدی خود",
+      "description": "نیویورک - ایرنا- دونالد ترامپ رئیس‌جمهوری آمریکا در واکنش به افزایش نرخ بهره توسط بانک مرکزی کشورش (فدرال رزرو) بشدت از این اقدام خشمگین و با تهدید این بانک خواستار کاهش نرخ بهره شد.",
+      "link": "https://www.irna.ir/news/86345886/%D8%AE%D8%B4%D9%85-%D8%AA%D8%B1%D8%A7%D9%85%D9%BE-%D8%A7%D8%B2-%D8%A7%D9%81%D8%B2%D8%A7%DB%8C%D8%B4-%D9%86%D8%B1%D8%AE-%D8%A8%D9%87%D8%B1%D9%87-%D8%AF%D8%B1-%D8%A2%D9%85%D8%B1%DB%8C%DA%A9%D8%A7-%D9%88-%D8%A7%D8%AF%D8%B9%D8%A7%DB%8C-%D9%85%D8%AD%D8%A8%D9%88%D8%A8%DB%8C%D8%AA-%DB%B9%DB%B9-%D8%AF%D8%B1%D8%B5%D8%AF%DB%8C",
+      "date_text": "Wed, 09 Dec 2026 23:52:12 GMT",
+      "date": "2026-12-09T23:52:12+00:00",
+      "image_url": "https://img9.irna.ir/d/r2/2026/08/14/4/173036801.jpg",
+      "source": "ایرنا",
+      "feed_source": "ایرنا",
+      "selection_excluded": "",
+      "trend_score": 41,
+      "trend_reasons": [
+        "بسیار تازه",
+        "موضوع پرکشش/خبر مهم",
+        "تصویر دارد"
+      ],
+      "trend_region": "ایران"
+    }
+  },
+  {
+    "news_id": "737cf4d4300731dc4a04703bc2816a743197898525211da15d3af66f66fd4e43",
+    "short_id": "737cf4d4300731dc",
+    "news": {
+      "title": "آیزنکوت ترکیب کابینه خود را با حضور پنج حزب اعلام کرد",
+      "description": "حزب «یاشار» به ریاست گادی آیزنکوت، شامگاه چهارشنبه ترکیب کامل سی‌وهشتمین کابینه رژیم اشغالگر را اعلام کرد.",
+      "link": "https://www.isna.ir/news/1405091913156/%D8%A2%DB%8C%D8%B2%D9%86%DA%A9%D9%88%D8%AA-%D8%AA%D8%B1%DA%A9%DB%8C%D8%A8-%DA%A9%D8%A7%D8%A8%DB%8C%D9%86%D9%87-%D8%AE%D9%88%D8%AF-%D8%B1%D8%A7-%D8%A8%D8%A7-%D8%AD%D8%B6%D9%88%D8%B1-%D9%BE%D9%86%D8%AC-%D8%AD%D8%B2%D8%A8-%D8%A7%D8%B9%D9%84%D8%A7%D9%85-%DA%A9%D8%B1%D8%AF",
+      "date_text": "Wed, 09 Dec 2026 23:28:25 GMT",
+      "date": "2026-12-09T23:28:25+00:00",
+      "image_url": "https://cdn.isna.ir/d/2026/11/03/4/64037603.jpg",
+      "source": "ایسنا",
+      "feed_source": "ایسنا",
+      "selection_excluded": "",
+      "trend_score": 33,
+      "trend_reasons": [
+        "بسیار تازه",
+        "تصویر دارد"
+      ],
+      "trend_region": "ایران"
+    }
   }
 ]
