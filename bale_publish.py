@@ -300,6 +300,25 @@ def clean_publication_attribution(text):
     return text.strip()
 
 
+def headline_emoji(title, description=""):
+    """Choose a restrained topic emoji to make the headline easier to scan."""
+    text = normalize_text((title or "") + " " + (description or ""))
+    groups = (
+        (("فوری", "زلزله", "سیل", "انفجار", "حمله", "جنگ", "آتش بس", "هشدار", "تعطیلی"), "🚨"),
+        (("دلار", "طلا", "سکه", "ارز", "تورم", "اقتصاد", "قیمت", "بازار", "بورس"), "💰"),
+        (("هوش مصنوعی", "فناوری", "ربات", "اینترنت", "موبایل", "اپل", "گوگل"), "🤖"),
+        (("کشف", "علمی", "ناسا", "فضا", "سیاره", "پژوهش", "اختراع", "شگفت"), "🔬"),
+        (("عجیب", "باورنکردنی", "رکورد", "برای نخستین بار", "نجات"), "😮"),
+        (("فوتبال", "ورزش", "قهرمان", "قهرمانی", "المپیک", "مسابقه"), "🏆"),
+        (("سلامت", "پزشکی", "بیمارستان", "دارو", "واکسن"), "🩺"),
+        (("مدرسه", "دانشگاه", "آموزش", "جامعه", "خانواده"), "🌍"),
+    )
+    for keywords, emoji in groups:
+        if any(normalize_text(keyword) in text for keyword in keywords):
+            return emoji
+    return "📰"
+
+
 def make_caption(news):
     description = (news.get("description", "") or "").strip()
     title = make_complete_title(news.get("title", ""), description)
@@ -322,7 +341,8 @@ def make_caption(news):
 
     # امضای ثابت کانال در انتهای همه خبرها
     def build_caption(body):
-        result = f"📢 <b>{html.escape(title)}</b>"
+        emoji = headline_emoji(title, body)
+        result = f"{emoji} <b>{html.escape(title)}</b>"
         if body:
             result += "\n\n" + html.escape(body)
         result += "\n\n📡 <b>نبض خبر</b>\n🔗 ble.ir/nbzkhabar"
