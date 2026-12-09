@@ -85,7 +85,7 @@ def render_row(item, label, kind, usdt_rate):
             value += f" | {toman(local_price)}"
         elif usdt_rate:
             value += f" | حدوداً {toman(price * usdt_rate)}"
-    return f"{label}: * {value} * "
+    return f"{label}: *{value}* "
 
 
 def build_message(payload, items):
@@ -98,7 +98,7 @@ def build_message(payload, items):
         raise RuntimeError("قیمت‌های اصلی تازه و معتبر نیستند: " + ", ".join(missing))
 
     lines = [
-        "📊 * نبض بازار * ",
+        "📊 *نبض بازار* ",
         "━━━━━━━━━━━━━━",
     ]
 
@@ -122,7 +122,7 @@ def build_message(payload, items):
     lines.extend([
         "━━━━━━━━━━━━━━",
         "🔎 منبع نرخ‌ها: NerkhAra | https://nerkhara.com",
-        "📡 * نبض خبر *  | ble.ir/nbzkhabar",
+        "📡 *نبض خبر*  | ble.ir/nbzkhabar",
     ])
     return "\n\n".join(lines)
 
