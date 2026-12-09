@@ -16,6 +16,7 @@ ASSETS = [
     ("eur", "💶 یورو", "toman"),
     ("gbp", "💷 پوند", "toman"),
     ("gold-18k", "🟡 طلای ۱۸ عیار (هر گرم)", "toman"),
+    ("xau", "🌍 انس جهانی طلا (هر اونس تروا)", "usd"),
     ("coin-emami", "🪙 سکه امامی", "toman"),
     ("coin-half", "🪙 نیم‌سکه", "toman"),
     ("coin-quarter", "🪙 ربع‌سکه", "toman"),
@@ -75,6 +76,8 @@ def render_row(item, label, kind, usdt_rate):
 
     if kind == "toman":
         value = toman(price)
+    elif kind == "usd":
+        value = usd(price)
     else:
         value = usd(price)
         local_price = item.get("price_irt")
@@ -82,20 +85,20 @@ def render_row(item, label, kind, usdt_rate):
             value += f" | {toman(local_price)}"
         elif usdt_rate:
             value += f" | حدوداً {toman(price * usdt_rate)}"
-    return f"{label}: <b>{value}</b>"
+    return f"{label}: * {value} * "
 
 
 def build_message(payload, items):
     usdt_item = items.get("usdt")
     usdt_rate = float(usdt_item["price"]) if usdt_item and is_fresh(usdt_item) else None
 
-    required = ("usd", "gold-18k", "usdt", "btc")
+    required = ("usd", "gold-18k", "xau", "usdt", "btc")
     missing = [key for key in required if not is_fresh(items.get(key))]
     if missing:
         raise RuntimeError("قیمت‌های اصلی تازه و معتبر نیستند: " + ", ".join(missing))
 
     lines = [
-        "📊 <b>نبض بازار</b>",
+        "📊 * نبض بازار * ",
         "━━━━━━━━━━━━━━",
     ]
 
@@ -107,9 +110,19 @@ def build_message(payload, items):
         if row:
             lines.append(row)
 
+    generated = parse_time(payload.get("generated_utc"))
+    if generated is None:
+        update_times = [parse_time(item.get("updated_utc")) for item in items.values()]
+        update_times = [value for value in update_times if value is not None]
+        generated = max(update_times) if update_times else None
+    if generated is not None:
+        local_time = generated.astimezone(TEHRAN)
+        lines.append(f"🕒 زمان به‌روزرسانی داده‌ها: {local_time:%H:%M}")
+
     lines.extend([
         "━━━━━━━━━━━━━━",
-        "📡 <b>نبض خبر</b> | ble.ir/nbzkhabar",
+        "🔎 منبع نرخ‌ها: NerkhAra | https://nerkhara.com",
+        "📡 * نبض خبر *  | ble.ir/nbzkhabar",
     ])
     return "\n\n".join(lines)
 
@@ -127,7 +140,7 @@ def main():
 
     response = requests.post(
         f"{BALE_URL}/sendMessage",
-        json={"chat_id": CHANNEL, "text": message, "parse_mode": "HTML", "disable_web_page_preview": True},
+        json={"chat_id": CHANNEL, "text": message, "disable_web_page_preview": True},
         timeout=30,
     )
     response.raise_for_status()
