@@ -269,7 +269,7 @@ def translate_long_text(text):
 
 
 def clean_publication_attribution(text):
-    """Remove explicit publisher/source attributions without deleting story subjects."""
+    """Remove publisher and reporter bylines while preserving people named in the story."""
     text = (text or "").strip()
     outlets = (
         r"(?:خبرگزاری\s+)?(?:ایرنا|IRNA|ایسنا|ISNA|فارس|Fars|مهر|Mehr|تسنیم|Tasnim|"
@@ -293,6 +293,10 @@ def clean_publication_attribution(text):
         rf"(?<!\w)(?:خبرگزاری|پایگاه\s+خبری|منبع(?:\s+خبر)?)\s+{outlets}\s*[:،؛-]?\s*",
         rf"(?<!\w)(?:در\s+)?(?:گفت[‌ ]?وگو|مصاحبه)\s+با\s+{outlets}",
         rf"(?<!\w)(?:منبع(?:\s+خبر)?|source)\s*[:：-]\s*{outlets}\s*",
+        # Leading byline patterns: IRNA; reporter name - story...
+        rf"^\s*(?:خبرگزاری\s+)?{outlets}\s*[؛،,|]\s*(?:خبرنگار\s+|گزارشگر\s+)?[^.!؟?\n]{{1,90}}?\s*[-–—:]\s*",
+        rf"^\s*(?:خبرگزاری\s+)?{outlets}\s*[-–—|:]\s*(?:خبرنگار\s+|گزارشگر\s+)?",
+        rf"^\s*(?:خبرنگار|گزارشگر)\s*[:：-]\s*[^.!؟?\n]{{1,80}}?\s*[-–—:]\s*",
         rf"\s*[（(]\s*{outlets}\s*[）)]",
         rf"\s*[-|–—]\s*{outlets}\s*$",
     )
