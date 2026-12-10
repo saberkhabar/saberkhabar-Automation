@@ -2063,8 +2063,8 @@ def rank_and_select_news(news_list):
         item["trend_region"] = classify_news_region(item)
         ranked.append(item)
 
-    # انتخاب تحریریه‌ای: اهمیت رویداد مقدم بر امتیاز توجه الگوریتمی است.
-    # امتیاز احتمالی فقط برای گزارش‌گیری باقی می‌ماند و رتبه انتشار را تعیین نمی‌کند.
+    # انتخاب تحریریه‌ای: اهمیت رویداد اولویت اصلی است؛ جذابیت محتوایی
+    # و تازگی نیز در میان خبرهای هم‌اهمیت رتبه را بهتر می‌کنند.
     def editorial_priority(item):
         content = normalize_text(
             (item.get("title", "") or "") + " " + (item.get("description", "") or "")
@@ -2100,6 +2100,7 @@ def rank_and_select_news(news_list):
     ranked.sort(
         key=lambda item: (
             editorial_priority(item),
+            item.get("trend_score", 0),
             related_source_count(item, news_list),
             item.get("date") or datetime.min.replace(tzinfo=timezone.utc)
         ),
