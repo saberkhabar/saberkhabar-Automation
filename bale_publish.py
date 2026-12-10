@@ -296,7 +296,7 @@ def clean_publication_attribution(text):
         # Leading byline patterns: IRNA; reporter name - story...
         rf"^\s*(?:خبرگزاری\s+)?{outlets}\s*[؛،,|]\s*(?:خبرنگار\s+|گزارشگر\s+)?[^.!؟?\n]{1,90}?\s*[-–—:]\s*",
         rf"^\s*(?:خبرگزاری\s+)?{outlets}\s*[-–—|:]\s*(?:خبرنگار\s+|گزارشگر\s+)?",
-        rf"^\\s*(?:خبرگزاری\\s+)?{outlets}\\s*[؛،,:-]\\s*",
+        rf"^\s*(?:خبرگزاری\s+)?{outlets}\s*[؛،,:-]\s*",
         rf"^\s*(?:خبرنگار|گزارشگر)\s*[:：-]\s*[^.!؟?\n]{1,80}?\s*[-–—:]\s*",
         rf"\s*[（(]\s*{outlets}\s*[）)]",
         rf"\s*[-|–—]\s*{outlets}\s*$",
