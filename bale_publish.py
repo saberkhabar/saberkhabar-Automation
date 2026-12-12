@@ -304,6 +304,9 @@ def clean_publication_attribution(text):
         # Explicit source labels, including English labels.
         rf"(?im)^\s*(?:منبع(?:\s+خبر)?|منابع|source|sources|via)\s*[:：\-–—]\s*{outlets}\s*[،؛,.\n]*",
         rf"(?i)\s*[（(]\s*(?:منبع|source)\s*[:：]\s*{outlets}\s*[）)]",
+        # Dateline format used by Iranian feeds: "تهران- ایرنا- متن خبر".
+        # Remove the city/dateline and outlet together, but keep the actual story.
+        rf"(?im)^\\s*[^\\n،؛:：|–—-]{2,35}\\s*[-–—]\s*(?:خبرگزاری\\s+)?{outlets}\\s*[-–—:：|،؛,]?\\s*",
         # Leading outlet/byline fragments, including outlet | reporter - story.
         rf"(?im)^\s*(?:خبرگزاری\s+)?{outlets}\s*(?:[؛،,|:：\-–—]\s*)"
         rf"(?:(?:خبرنگار|گزارشگر)\s+)?[^.!؟?\n]{{1,90}}?\s*[-–—]\s*",
