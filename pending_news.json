@@ -4083,51 +4083,6 @@
     }
   },
   {
-    "news_id": "5f3660cd37cf402c4a9f609db98c30eab1adc518ed7d3e3d9622ee8332a6d476",
-    "short_id": "5f3660cd37cf402c",
-    "news": {
-      "title": "طرح ارتباط دانشگاه با جامعه و صنعت؛ تسهیلگر جایگزینی خدمت سربازی برای دانشجویان دکتری",
-      "description": "عضو کمیسیون آموزش، تحقیقات و فناوری مجلس شورای اسلامی گفت: بر اساس طرح تقویت ارتباط دانشگاه با جامعه و صنعت، دانشجویان دوره دکتری که به مدت شش ماه در تیم‌های پژوهشی و پروژه‌های کاربردی مشارکت داشته باشند، در صورت تصویب نهایی طرح می‌توانند خدمت سربازی خود را در همان تیم پژوهشی ادامه دهند.",
-      "link": "https://www.isna.ir/news/1405092114078/%D8%B7%D8%B1%D8%AD-%D8%A7%D8%B1%D8%AA%D8%A8%D8%A7%D8%B7-%D8%AF%D8%A7%D9%86%D8%B4%DA%AF%D8%A7%D9%87-%D8%A8%D8%A7-%D8%AC%D8%A7%D9%85%D8%B9%D9%87-%D9%88-%D8%B5%D9%86%D8%B9%D8%AA-%D8%AA%D8%B3%D9%87%DB%8C%D9%84%DA%AF%D8%B1-%D8%AC%D8%A7%DB%8C%DA%AF%D8%B2%DB%8C%D9%86%DB%8C-%D8%AE%D8%AF%D9%85%D8%AA-%D8%B3%D8%B1%D8%A8%D8%A7%D8%B2%DB%8C",
-      "date_text": "Sat, 12 Dec 2026 04:43:35 GMT",
-      "date": "2026-12-12T04:43:35+00:00",
-      "image_url": "https://cdn.isna.ir/d/2026/09/09/4/63967394.jpg",
-      "source": "ایسنا",
-      "feed_source": "ایسنا",
-      "selection_excluded": "",
-      "trend_score": 61,
-      "trend_reasons": [
-        "بسیار تازه",
-        "موضوع پرکشش/خبر مهم",
-        "حوزه مورد توجه عمومی",
-        "تصویر دارد"
-      ],
-      "trend_region": "ایران"
-    }
-  },
-  {
-    "news_id": "97370bfc8749b7dddda53d8754ca9a5f25a7eb31da7fb79d6ea73cbcbbb25f74",
-    "short_id": "97370bfc8749b7dd",
-    "news": {
-      "title": "استقلال رودرروی وریا غفوری/ تراکتور به دنبال نزدیک شدن به صدر",
-      "description": "سه دیدار معوقه از هفته یازدهم لیگ برتر فوتبال در حالی برگزار می‌شود که استقلال و تراکتور امروز برای کاهش فاصله با صدر جدول به میدان می‌روند و صنعت نفت آبادان نیز روز دوشنبه میزبان گل‌گهر سیرجان خواهد بود.",
-      "link": "https://www.isna.ir/news/1405092114070/%D8%A7%D8%B3%D8%AA%D9%82%D9%84%D8%A7%D9%84-%D8%B1%D9%88%D8%AF%D8%B1%D8%B1%D9%88%DB%8C-%D9%88%D8%B1%DB%8C%D8%A7-%D8%BA%D9%81%D9%88%D8%B1%DB%8C-%D8%AA%D8%B1%D8%A7%DA%A9%D8%AA%D9%88%D8%B1-%D8%A8%D9%87-%D8%AF%D9%86%D8%A8%D8%A7%D9%84-%D9%86%D8%B2%D8%AF%DB%8C%DA%A9-%D8%B4%D8%AF%D9%86-%D8%A8%D9%87-%D8%B5%D8%AF%D8%B1",
-      "date_text": "Sat, 12 Dec 2026 04:45:00 GMT",
-      "date": "2026-12-12T04:45:00+00:00",
-      "image_url": "https://cdn.isna.ir/d/2024/08/16/4/63138741.jpg",
-      "source": "ایسنا",
-      "feed_source": "ایسنا",
-      "selection_excluded": "",
-      "trend_score": 41,
-      "trend_reasons": [
-        "بسیار تازه",
-        "موضوع پرکشش/خبر مهم",
-        "تصویر دارد"
-      ],
-      "trend_region": "ایران"
-    }
-  },
-  {
     "news_id": "c226c09e38643d105008e42ddb454bddbb2aad15b2016c5aea62a35db45dcc18",
     "short_id": "c226c09e38643d10",
     "news": {
@@ -4147,26 +4102,6 @@
       "trend_region": "ایران",
       "full_text_extracted": true,
       "article_url": "https://www.irib-news.ir/fa/news/5991337/%D9%85%D9%87%D9%85-%D8%AA%D8%B1%DB%8C%D9%86-%D8%B9%D9%86%D8%A7%D9%88%DB%8C%D9%86-%D8%B1%D9%88%D8%B2%D9%86%D8%A7%D9%85%D9%87-%D9%87%D8%A7%DB%8C-%D8%AC%D9%87%D8%A7%D9%86-21-%D8%A2%D8%B0%D8%B1-1405"
-    }
-  },
-  {
-    "news_id": "3ea1f51cf927b8d8dfc384ad91ed8fd91791b93c606c5e2c97120309bb842f8f",
-    "short_id": "3ea1f51cf927b8d8",
-    "news": {
-      "title": "‏ویدیو/ پخش زنده تیراندازی در یک مرکز اسلامی در میلواکی آمریکا!",
-      "description": "مهاجمی که به یک مرکز اسلامی در میلواکی آمریکا حمله ور شده بود، حمله و اقدام به ترور را به صورت زنده در شبکه اجتماعی پخش کرد.",
-      "link": "https://www.entekhab.ir/fa/news/952116/ویدیو-پخش-زنده-تیراندازی-در-یک-مرکز-اسلامی-در-میلواکی-آمریکا",
-      "date_text": "12 Dec 2026 00:39:42 +0330",
-      "date": "2026-12-11T21:09:42+00:00",
-      "image_url": "https://cdn.entekhab.ir/media/886226e7ZTp3ZWJwfGY6MjIwNDAwMi5qcGd8ZnVpOjIxOTU0OTR8bDpmYXx2OjE.webp",
-      "source": "انتخاب",
-      "feed_source": "انتخاب",
-      "selection_excluded": "",
-      "trend_score": 19,
-      "trend_reasons": [
-        "منتشرشده در ۱۲ ساعت اخیر"
-      ],
-      "trend_region": "ایران"
     }
   },
   {
