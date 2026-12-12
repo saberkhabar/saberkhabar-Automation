@@ -269,13 +269,15 @@ def translate_long_text(text):
 
 
 def clean_publication_attribution(text):
-    """Remove publisher and reporter bylines while preserving people named in the story."""
+    """Remove explicit outlet credits/bylines without deleting outlet names mentioned in the story."""
     text = (text or "").strip()
     outlets = (
         r"(?:خبرگزاری\s+)?(?:ایرنا|IRNA|ایسنا|ISNA|فارس|Fars|مهر|Mehr|تسنیم|Tasnim|"
         r"ایلنا|ILNA|رکنا|خبرآنلاین|همشهری آنلاین|تابناک|انتخاب|عصر ایران|ایمنا|پانا|"
         r"اقتصادآنلاین|تجارت نیوز|دنیای اقتصاد|باشگاه خبرنگاران جوان|مشرق|جماران|نورنیوز|"
-        r"صداوسیما|سازمان صدا و سیما|شبکه خبر|دانشجو|ایسکانیوز|"
+        r"صداوسیما|سازمان صدا و سیما|شبکه خبر|دانشجو|خبرگزاری دانشجو|ایسکانیوز|"
+        r"شفقنا|خبرگزاری کار ایران|کار ایران|خبرگزاری برنا|برنا|خبرگزاری آریا|آریا|"
+        r"خبرگزاری مهر|خبرگزاری میزان|میزان|خبرگزاری جمهوری اسلامی|"
         r"Reuters|رویترز|Associated\s+Press|AP\s+News|AFP|خبرگزاری فرانسه|"
         r"BBC(?:\s+News)?|بی‌بی‌سی|CNN|The\s+Guardian|گاردین|Sky\s+News|"
         r"NPR|France\s+24|Euronews|Deutsche\s+Welle|DW|Bloomberg|بلومبرگ|"
@@ -285,31 +287,43 @@ def clean_publication_attribution(text):
         r"Al\s+Jazeera|الجزیره|Middle\s+East\s+Eye|Al-Monitor|"
         r"Anadolu|آناتولی|TASS|تاس|RT|Russia\s+Today)"
     )
+    source_prefix = (
+        r"(?:(?:به\s+گزارش|بر\s+اساس\s+گزارش|بنا\s+بر\s+گزارش|طبق\s+گزارش|"
+        r"به\s+نقل\s+از|به\s+نوشته|به\s+گفته)\s+"
+        r"(?:(?:خبرنگار|گزارشگر)\s+)?"
+        r"(?:خبرگزاری\s+)?"
+        + outlets
+        + r"|(?:خبرگزاری|پایگاه\s+خبری)\s+" + outlets + r")"
+    )
     patterns = (
-        rf"(?<!\w)(?:به\s+گزارش|بر\s+اساس\s+گزارش|به\s+نقل\s+از|طبق\s+گزارش|"
-        rf"به\s+نوشته|بنا\s+بر\s+گزارش)\s+{outlets}\s*[،؛,:-]?\s*",
-        rf"(?<!\w){outlets}\s+(?:گزارش\s+داد(?:ه)?|اعلام\s+کرد(?:ه)?|نوشت|خبر\s+داد|"
-        rf"منتشر\s+کرد(?:ه)?|reported|reports|says|said|writes)\s*[:،؛,:-]?\s*",
-        rf"(?<!\w)(?:خبرگزاری|پایگاه\s+خبری|منبع(?:\s+خبر)?)\s+{outlets}\s*[:،؛-]?\s*",
-        rf"(?<!\w)(?:در\s+)?(?:گفت[‌ ]?وگو|مصاحبه)\s+با\s+{outlets}",
-        rf"(?<!\w)(?:منبع(?:\s+خبر)?|source)\s*[:：-]\s*{outlets}\s*",
-        # Leading byline patterns: IRNA; reporter name - story...
-        rf"^\s*(?:خبرگزاری\s+)?{outlets}\s*[؛،,|]\s*(?:خبرنگار\s+|گزارشگر\s+)?[^.!؟?\n]{{1,90}}?\s*[-–—]\s*",
-        rf"^\s*(?:خبرگزاری\s+)?{outlets}\s*[-–—|:]\s*(?:خبرنگار\s+|گزارشگر\s+)?",
-        rf"^\s*(?:خبرگزاری\s+)?{outlets}\s*[؛،,:-]\s*",
-        rf"^\s*(?:خبرنگار|گزارشگر)\s*[:：-]\s*[^.!؟?\n]{{1,80}}?\s*[-–—]\s*",
-        rf"\s*[（(]\s*{outlets}\s*[）)]",
-        rf"\s*[-|–—]\s*{outlets}\s*$",
+        # Attribution at the start of a sentence or paragraph.
+        rf"(?im)(?<!\w){source_prefix}\s*[،؛,:：\-–—|]?\s*",
+        # Outlet followed by a reporting verb.
+        rf"(?i)(?<!\w){outlets}\s+(?:گزارش\s+داد(?:ه)?|اعلام\s+کرد(?:ه)?|نوشت|خبر\s+داد|"
+        rf"منتشر\s+کرد(?:ه)?|reported|reports|says|said|writes)\s*[:،؛：\-–—]?\s*",
+        # Explicit source labels, including English labels.
+        rf"(?im)^\s*(?:منبع(?:\s+خبر)?|منابع|source|sources|via)\s*[:：\-–—]\s*{outlets}\s*[،؛,.\n]*",
+        rf"(?i)\s*[（(]\s*(?:منبع|source)\s*[:：]\s*{outlets}\s*[）)]",
+        # Leading outlet/byline fragments, including outlet | reporter - story.
+        rf"(?im)^\s*(?:خبرگزاری\s+)?{outlets}\s*(?:[؛،,|:：\-–—]\s*)"
+        rf"(?:(?:خبرنگار|گزارشگر)\s+)?[^.!؟?\n]{{1,90}}?\s*[-–—]\s*",
+        rf"(?im)^\s*(?:خبرگزاری\s+)?{outlets}\s*[-–—|:：]\s*",
+        rf"(?im)^\s*(?:خبرنگار|گزارشگر)\s*[:：\-]\s*(?:خبرگزاری\s+)?{outlets}\s*",
+        # Outlet in parentheses or as a trailing source tag.
+        rf"\s*[（(]\s*(?:خبرگزاری\s+)?{outlets}\s*[）)]",
+        rf"(?im)\s*[-|–—]\s*(?:منبع:\s*)?(?:خبرگزاری\s+)?{outlets}\s*$",
+        # Remove bare metadata lines, not ordinary mentions in story sentences.
+        rf"(?im)^\s*(?:خبرگزاری|منبع خبر|منبع|گزارش از)\s*[:：\-]?\s*{outlets}\s*$",
     )
     for pattern in patterns:
         text = re.sub(pattern, " ", text, flags=re.IGNORECASE)
+    text = re.sub(r"(?m)^\s*(?:[-|–—]\s*)?(?:خبرنگار|گزارشگر)\s*[:：\-]\s*[^.!؟?\n]{1,90}\s*$", "", text)
     text = re.sub(r"[ \t]{2,}", " ", text)
     text = re.sub(r"\s+([،؛,.!?؟])", r"\1", text)
     text = re.sub(r"([،؛])\s*([،؛])", r"\1", text)
+    text = re.sub(r"\n[ \t]*\n[ \t]*\n+", "\n\n", text)
     text = re.sub(r"\s{2,}", " ", text)
     return text.strip(" \t،؛:|-–—")
-
-
 def bale_plain_text(text):
     """Keep ordinary text from accidentally activating Bale Markdown formatting."""
     return (
