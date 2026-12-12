@@ -92,10 +92,15 @@ def build_message(payload, items):
     usdt_item = items.get("usdt")
     usdt_rate = float(usdt_item["price"]) if usdt_item and is_fresh(usdt_item) else None
 
-    required = ("usd", "gold-18k", "xau", "usdt", "btc")
+    # نبودن داده تازه تتر نباید کل گزارش بازار را متوقف کند.
+    # در این حالت ردیف تتر حذف می‌شود و قیمت تومانی رمزارزها فقط
+    # در صورت وجود نرخ معتبر تتر نمایش داده خواهد شد.
+    required = ("usd", "gold-18k", "xau", "btc")
     missing = [key for key in required if not is_fresh(items.get(key))]
     if missing:
         raise RuntimeError("قیمت‌های اصلی تازه و معتبر نیستند: " + ", ".join(missing))
+    if not usdt_rate:
+        print("هشدار: نرخ تازه تتر در منبع موجود نیست؛ ردیف تتر و تبدیل تومانی رمزارزها نمایش داده نمی‌شود.")
 
     lines = [
         "📊 *نبض بازار* ",
