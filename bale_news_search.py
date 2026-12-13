@@ -17,11 +17,11 @@ from urllib.parse import urlparse, parse_qs, urljoin, quote_plus
 
 
 # =====================================================
-# نسخه 67 - پایش تقویت‌شده تعطیلی‌ها، جنگ ایران و حوادث تنگه هرمز
+# نسخه 68 - فیلتر سخت‌گیرانه انتشار فقط اخبار سیاسی
 # انتشار خودکار غیرفعال است.
 # =====================================================
 
-VERSION = 67
+VERSION = 68
 DAYS_BACK = 2
 MAX_ITEMS_PER_RSS = 8
 MAX_ITEMS_PER_BING = 5
@@ -2186,6 +2186,44 @@ def rank_and_select_news(news_list):
         title_and_body = normalize_text(
             (item.get("title") or "") + " " + description
         )
+        # از این نسخه فقط خبرهای سیاسی و تحولات حکمرانی/دیپلماسی/امنیتی
+        # اجازه ورود به صف تأیید را دارند؛ خبرهای عمومی، اقتصادی، ورزشی و فناوری حذف می‌شوند.
+        political_markers = (
+            "سیاست", "سیاسی", "دولت", "هیئت دولت", "کابینه", "رئیس جمهور",
+            "رییس جمهور", "رئیس‌جمهور", "وزیر امور خارجه", "وزیر خارجه",
+            "وزارت خارجه", "وزارت کشور", "مجلس", "نماینده مجلس", "نمایندگان مجلس",
+            "مجلس شورای اسلامی", "شورای نگهبان", "مجمع تشخیص", "قوه قضائیه",
+            "انتخابات", "رای گیری", "رأی گیری", "نامزد انتخابات", "ائتلاف سیاسی",
+            "حزب", "احزاب", "مذاکرات", "مذاکره", "دیپلماسی", "سفر رسمی",
+            "روابط خارجی", "روابط دوجانبه", "سیاست خارجی", "سازمان ملل",
+            "شورای امنیت", "تحریم", "تحریم ها", "توافق هسته ای", "برجام",
+            "پرونده هسته ای", "آژانس بین المللی انرژی اتمی", "قطعنامه",
+            "اعتراضات سیاسی", "اعتراض سیاسی", "بحران سیاسی", "استعفا",
+            "برکناری وزیر", "انتصاب وزیر", "سیاست گذاری", "مصوبه دولت",
+            "تصویب نامه", "قانون", "لایحه", "طرح مجلس", "استیضاح",
+            "جنگ", "درگیری نظامی", "حمله نظامی", "حمله موشکی", "حمله پهپادی",
+            "عملیات نظامی", "آتش بس", "توقف درگیری", "تجاوز نظامی",
+            "تنگه هرمز", "نفتکش", "خلیج فارس", "دریای عمان", "امنیت منطقه",
+            "تحولات منطقه", "تحولات خاورمیانه", "تحولات غرب آسیا",
+            "ایران و آمریکا", "ایران و اسرائیل", "ایران و اروپا",
+            "سپاه", "ارتش", "وزارت دفاع", "فرمانده کل", "رزمایش نظامی",
+            "سفیر", "سفارت", "اخراج دیپلمات", "فراخواندن سفیر",
+            "government", "president", "prime minister", "parliament",
+            "congress", "senate", "election", "political", "politics",
+            "minister", "cabinet", "government policy", "foreign policy",
+            "diplomacy", "diplomatic", "negotiation", "sanctions",
+            "un security council", "united nations", "nuclear deal",
+            "iaea", "resolution", "bill", "legislation", "impeachment",
+            "resigns", "resignation", "coalition", "opposition party",
+            "political crisis", "protest movement", "military operation",
+            "military strike", "war", "ceasefire", "missile attack",
+            "drone attack", "strait of hormuz", "persian gulf",
+            "middle east tensions", "regional security", "iran israel",
+            "iran us", "iran united states", "iran nuclear"
+        )
+        if not any(normalize_text(marker) in title_and_body for marker in political_markers):
+            excluded_non_news += 1
+            continue
         # بسته‌های چندخبره و مرور روزانه، خبر مستقل محسوب نمی‌شوند.
         roundup_markers = (
             "اخبار امروز:", "مروری بر اخبار", "خلاصه اخبار روز",
@@ -2322,11 +2360,11 @@ def write_github_summary(news_list):
         return
 
     lines = [
-        f"# گزارش اخبار ایران و جهان - نسخه {VERSION}",
+        f"# گزارش اخبار سیاسی ایران و جهان - نسخه {VERSION}",
         "",
         "> امتیاز توجه احتمالی از ۱۰۰ یک برآورد الگوریتمی است؛ آمار واقعی بازدید یا وایرال‌شدن نیست.",
         "",
-        "پوشش: اخبار ایران و جهان",
+        "پوشش: فقط اخبار سیاسی، دیپلماسی، حکمرانی و امنیت منطقه",
         "",
         f"منابع RSS ناموفق: {sum(1 for n in RSS_SOURCES if source_counts.get(n, 0) == 0)} از {len(RSS_SOURCES)}",
         "",
@@ -2526,10 +2564,10 @@ def search_news():
     # گزارش متنی
     print("\n")
     print("=" * 50)
-    print(f"گزارش اخبار ایران و جهان - نسخه {VERSION}")
+    print(f"گزارش اخبار سیاسی ایران و جهان - نسخه {VERSION}")
     print("=" * 50)
 
-    print("پوشش: اخبار سراسری ایران و جهان")
+    print("پوشش: فقط اخبار سیاسی ایران و جهان")
     print("بازه بررسی:", DAYS_BACK, "روز اخیر")
 
     print("کل موارد دریافتی:", len(all_news))
