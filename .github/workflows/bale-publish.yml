@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
+    if: false # PAUSED by owner request: no channel publishing
         description: "این گزینه دیگر انتشار مستقیم انجام نمی‌دهد؛ برای سازگاری خاموش بماند"
         required: true
         type: boolean
