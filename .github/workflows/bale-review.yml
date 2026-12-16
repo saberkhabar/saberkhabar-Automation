@@ -14,6 +14,7 @@ concurrency:
 
 jobs:
   handle-approvals:
+    if: false # PAUSED by owner request: no channel publishing
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
