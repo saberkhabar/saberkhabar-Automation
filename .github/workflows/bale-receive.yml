@@ -6,6 +6,7 @@ on:
 
 jobs:
   receive:
+    if: false # PAUSED: all Nabz Khabar workflows disabled by owner request
     runs-on: ubuntu-latest
 
     steps:
