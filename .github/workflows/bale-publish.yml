@@ -6,13 +6,12 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-    if: false # PAUSED by owner request: no channel publishing
-        description: "این گزینه دیگر انتشار مستقیم انجام نمی‌دهد؛ برای سازگاری خاموش بماند"
+        description: "انتشار مستقیم (در حالت توقف غیرفعال)"
         required: true
         type: boolean
         default: false
       review:
-        description: "ارسال پیش‌نمایش خبرها برای تأیید مدیر در بله"
+        description: "ارسال پیش‌نمایش برای تأیید (در حالت توقف غیرفعال)"
         required: true
         type: boolean
         default: false
@@ -26,6 +25,7 @@ concurrency:
 
 jobs:
   publish:
+    if: false # PAUSED: all Nabz Khabar workflows disabled by owner request
     runs-on: ubuntu-latest
 
     steps:
